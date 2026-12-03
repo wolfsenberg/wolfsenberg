@@ -1,0 +1,248 @@
+"""Fetches GitHub data and derives every number the panels show."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import math
+import time
+import urllib.error
+import urllib.request
+
+PHT = dt.timezone(dt.timedelta(hours=8), "PHT")
+
+STAGES = [("egg", 0), ("hatchling", 50), ("fledgling", 200), ("firebird", 450), ("phoenix", 900)]
+RANKS = [(1, "novice"), (5, "apprentice"), (10, "adept"), (15, "artificer"), (20, "technomancer"),
+         (30, "archmage"), (40, "mythic"), (50, "ascendant")]
+
+
+def _req(url: str, token: str, body: dict | None = None):
+    req = urllib.request.Request(
+        url, data=json.dumps(body).encode() if body else None,
+        headers={"Authorization": f"bearer {token}", "User-Agent": "profile-readme-builder",
+                 "Accept": "application/vnd.github+json"})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 2:
+                raise
+            time.sleep(5 * (attempt + 1))
+
+
+def gql(token: str, query: str, variables: dict) -> dict:
+    out = json.loads(_req("https://api.github.com/graphql", token, {"query": query, "variables": variables}))
+    if out.get("errors"):
+        raise RuntimeError(json.dumps(out["errors"], indent=2))
+    return out["data"]
+
+
+Q_USER = """query($login:String!){user(login:$login){
+  createdAt avatarUrl(size:400) followers{totalCount}
+  repositoriesContributedTo(contributionTypes:[COMMIT,PULL_REQUEST,ISSUE,REPOSITORY]){totalCount}
+}}"""
+Q_REPOS = """query($login:String!,$cursor:String){user(login:$login){
+  repositories(ownerAffiliations:OWNER,isFork:false,first:100,after:$cursor){
+    pageInfo{hasNextPage endCursor}
+    nodes{stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}
+  }}}"""
+Q_YEAR = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){
+  contributionsCollection(from:$from,to:$to){
+    totalCommitContributions totalPullRequestContributions totalIssueContributions
+    totalPullRequestReviewContributions restrictedContributionsCount
+    contributionCalendar{weeks{contributionDays{date contributionCount}}}
+  }}}"""
+
+
+def fetch(token: str, login: str) -> dict:
+    u = gql(token, Q_USER, {"login": login})["user"]
+    repos, cursor = [], None
+    while True:
+        page = gql(token, Q_REPOS, {"login": login, "cursor": cursor})["user"]["repositories"]
+        repos += page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            break
+        cursor = page["pageInfo"]["endCursor"]
+
+    now = dt.datetime.now(dt.timezone.utc)
+    start = dt.datetime.fromisoformat(u["createdAt"].replace("Z", "+00:00"))
+    totals = dict(commits=0, prs=0, issues=0, reviews=0, private=0)
+    days: dict[str, int] = {}
+    while start < now:  # a contributionsCollection spans at most one year
+        end = min(start + dt.timedelta(days=365), now)
+        c = gql(token, Q_YEAR, {"login": login, "from": start.isoformat(), "to": end.isoformat()})["user"]["contributionsCollection"]
+        totals["commits"] += c["totalCommitContributions"]
+        totals["prs"] += c["totalPullRequestContributions"]
+        totals["issues"] += c["totalIssueContributions"]
+        totals["reviews"] += c["totalPullRequestReviewContributions"]
+        totals["private"] += c["restrictedContributionsCount"]
+        for w in c["contributionCalendar"]["weeks"]:
+            for d in w["contributionDays"]:
+                days[d["date"]] = max(days.get(d["date"], 0), d["contributionCount"])
+        start = end
+
+    langs: dict[str, dict] = {}
+    for r in repos:
+        for e in r["languages"]["edges"]:
+            L = langs.setdefault(e["node"]["name"], {"size": 0, "color": e["node"]["color"] or "#8b949e"})
+            L["size"] += e["size"]
+
+    events = []
+    try:
+        raw = json.loads(_req(f"https://api.github.com/users/{login}/events/public?per_page=60", token))
+        for e in raw:
+            p = e.get("payload") or {}
+            pr = p.get("pull_request") or {}
+            events.append(dict(type=e["type"], repo=e["repo"]["name"], at=e["created_at"], action=p.get("action"),
+                               ref=p.get("ref"), ref_type=p.get("ref_type"), number=p.get("number") or pr.get("number"),
+                               merged=bool(pr.get("merged")), tag=(p.get("release") or {}).get("tag_name")))
+    except Exception as ex:  # the feed is garnish; never fail the build over it
+        print("events unavailable:", ex)
+
+    return {
+        "login": login, "fetched_at": now.isoformat(), "created_at": u["createdAt"], "avatar_url": u["avatarUrl"],
+        "followers": u["followers"]["totalCount"], "contributed_to": u["repositoriesContributedTo"]["totalCount"],
+        "repos": len(repos), "stars": sum(r["stargazerCount"] for r in repos),
+        "languages": langs, "totals": totals, "days": dict(sorted(days.items())), "events": events,
+    }
+
+
+def fetch_avatar(url: str) -> bytes | None:
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "profile-readme-builder"}), timeout=30) as r:
+            return r.read()
+    except Exception as ex:
+        print("avatar unavailable:", ex)
+        return None
+
+# ── derived numbers ────────────────────────────────────────────────────────────────────────────
+
+
+def ago(then: dt.datetime, now: dt.datetime) -> str:
+    s = max(0, (now - then).total_seconds())
+    if s < 3600:
+        return f"{int(s // 60)}m"
+    if s < 86400:
+        return f"{int(s // 3600)}h"
+    return f"{int(s // 86400)}d"
+
+
+def _plural(n, w):
+    return f"{n} {w}{'' if n == 1 else 's'}"
+
+
+def uptime(start: dt.date, end: dt.date) -> str:
+    y, m, d = end.year - start.year, end.month - start.month, end.day - start.day
+    if d < 0:
+        m -= 1
+        d += (end.replace(day=1) - dt.timedelta(days=1)).day
+    if m < 0:
+        y -= 1
+        m += 12
+    return f"{_plural(y, 'year')}, {_plural(m, 'month')}, {_plural(d, 'day')}"
+
+
+def describe(e: dict, n: int) -> str:
+    repo, t, a = e["repo"], e["type"], e["action"]
+    times = f" ({n}x)" if n > 1 else ""
+    if t == "PushEvent":
+        branch = (e["ref"] or "").replace("refs/heads/", "")
+        return f"pushed to {branch} in {repo}{times}" if n == 1 else f"pushed {n} times to {repo}"
+    if t == "PullRequestEvent":
+        verb = "merged" if a == "closed" and e["merged"] else a
+        return f"{verb} pull request #{e['number']} in {repo}" if n == 1 else f"{verb} {n} pull requests in {repo}"
+    if t == "IssuesEvent":
+        return f"{a} {_plural(n, 'issue')} in {repo}"
+    if t == "CreateEvent":
+        return f"created repository {repo}" if e["ref_type"] == "repository" else f"created {e['ref_type']} {e['ref']} in {repo}"
+    if t == "DeleteEvent":
+        return f"deleted {e['ref_type']} {e['ref']} in {repo}"
+    if t == "IssueCommentEvent":
+        return f"commented on {repo}{times}"
+    if t == "PullRequestReviewEvent":
+        return f"reviewed a pull request in {repo}{times}"
+    if t == "WatchEvent":
+        return f"starred {repo}"
+    if t == "ForkEvent":
+        return f"forked {repo}"
+    if t == "ReleaseEvent":
+        return f"released {e['tag']} in {repo}"
+    if t == "PublicEvent":
+        return f"open-sourced {repo}"
+    return f"{t.replace('Event', '').lower()} in {repo}"
+
+
+def activity(events: list[dict], now: dt.datetime, limit: int = 5) -> list[tuple[str, str]]:
+    ev = sorted(events, key=lambda e: e["at"], reverse=True)
+    out: list[list] = []
+    for e in ev:
+        key = (e["type"], e["repo"], e["action"])
+        if out and out[-1][0] == key:
+            out[-1][2] += 1
+            continue
+        out.append([key, e, 1])
+    return [(ago(dt.datetime.fromisoformat(e["at"].replace("Z", "+00:00")), now), describe(e, n)) for _, e, n in out[:limit]]
+
+
+def derive(data: dict, now: dt.datetime | None = None) -> dict:
+    now = now or dt.datetime.now(dt.timezone.utc)
+    local = now.astimezone(PHT)
+    days = data["days"]
+    dates = sorted(days)
+    today = dt.date.fromisoformat(dates[-1])
+    vals = [days[d] for d in dates]
+    year = vals[-365:]
+    sparks = sum(year)
+
+    i = len(vals) - 1
+    if vals[i] == 0:  # today still counts as "not yet", so mornings don't reset the streak
+        i -= 1
+    streak = 0
+    while i >= 0 and vals[i] > 0:
+        streak += 1
+        i -= 1
+    best = run = 0
+    for v in vals:
+        run = run + 1 if v > 0 else 0
+        best = max(best, run)
+    last = next((dates[k] for k in range(len(vals) - 1, -1, -1) if vals[k] > 0), None)
+    idle = (today - dt.date.fromisoformat(last)).days if last else 999
+    active7 = sum(1 for v in vals[-7:] if v > 0)
+
+    stage = max(k for k, (_, need) in enumerate(STAGES) if sparks >= need)
+    t = data["totals"]
+    xp = (t["commits"] * 10 + t["prs"] * 40 + t["issues"] * 20 + t["reviews"] * 30
+          + data["stars"] * 25 + data["followers"] * 15 + data["repos"] * 50 + best * 20)
+    level = int((math.sqrt(1 + 4 * xp / 50) - 1) / 2)  # level L needs 50·L·(L+1) xp
+    rank = [r for lv, r in RANKS if level >= lv][-1] if level else "novice"
+
+    langs = sorted(data["languages"].items(), key=lambda kv: -kv[1]["size"])
+    total = sum(v["size"] for _, v in langs) or 1
+
+    # weeks for the skyline: 52 columns ending today, Sunday-first like GitHub's graph
+    start = today - dt.timedelta(days=(today.weekday() + 1) % 7 + 51 * 7)
+    weeks = []
+    for w in range(52):
+        col = []
+        for d in range(7):
+            day = start + dt.timedelta(days=w * 7 + d)
+            col.append(None if day > today else days.get(day.isoformat(), 0))
+        weeks.append(col)
+
+    recent_pr = any(e["type"] == "PullRequestEvent" and
+                    (now - dt.datetime.fromisoformat(e["at"].replace("Z", "+00:00"))).days < 7 for e in data.get("events", []))
+
+    return dict(
+        data=data, now=now, local=local, night=local.hour >= 22 or local.hour < 6, today=today,
+        today_count=vals[-1], sparks=sparks, streak=streak, best_streak=best, idle=idle, active7=active7,
+        stage=stage, stage_name=STAGES[stage][0], next_need=STAGES[stage + 1][1] if stage < 4 else None,
+        xp=xp, level=level, rank=rank, floor_xp=50 * level * (level + 1), ceil_xp=50 * (level + 1) * (level + 2),
+        uptime=uptime(dt.date.fromisoformat(data["created_at"][:10]), today),
+        age_days=(today - dt.date.fromisoformat(data["created_at"][:10])).days,
+        langs=[(n, v["color"], v["size"] / total) for n, v in langs[:5]], n_langs=len(langs),
+        weekend=sum(days[d] for d in dates[-365:] if dt.date.fromisoformat(d).weekday() >= 5),
+        best_day=max(year) if year else 0, weeks=weeks, recent_pr=recent_pr,
+        last_fed="today" if vals[-1] > 0 else (f"{idle} days ago" if idle < 999 else "never"),
+        feed=activity(data.get("events", []), now),
+        latest_repo=(sorted(data.get("events", []), key=lambda e: e["at"])[-1]["repo"] if data.get("events") else None),
+    )

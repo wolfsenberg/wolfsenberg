@@ -1,8 +1,8 @@
-name: Feed the phoenix (card · pet · trophies)
+name: Rebuild profile (agent, embi, nightshift, inventory)
 
 on:
   schedule:
-    - cron: "17 */6 * * *" # every 6h so the phoenix's mood keeps up with your day
+    - cron: "7 */2 * * *" # every 2 hours, so embi's day, night and hunger keep up
   workflow_dispatch:
   push:
     branches: [main]
@@ -28,16 +28,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - run: pip install --quiet pillow
+
       - name: Render SVGs
         run: python scripts/build_profile.py
         env:
-          # Optional: add a classic PAT (read:user) as PROFILE_TOKEN to include private contributions.
+          # Optional: a classic PAT with read:user saved as PROFILE_TOKEN also counts private contributions.
           GH_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
           GH_USER: ${{ github.repository_owner }}
 
       - name: Commit
         run: |
-          git config user.name "phoenix-bot"
+          git config user.name "embi"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets
-          git diff --cached --quiet || (git commit -m "chore: feed the phoenix 🔥" && git push)
+          git diff --cached --quiet || (git commit -m "embi: tick" && git push)
