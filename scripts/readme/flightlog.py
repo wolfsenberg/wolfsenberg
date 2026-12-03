@@ -59,7 +59,7 @@ def _profile(s, T) -> str:
         rows = P.PET[P.PET_ORDER[k]]
         w_, h_ = P.size(rows)
         col = T["fg"] if reached else T["faint"]
-        out.append(P.sprite(rows, {"#": col, "o": T["dim"] if reached else col, "e": col}, 2, x - w_, y - 14 - h_ * 2))
+        out.append(P.sprite(rows, {"#": col, "o": T["dim"] if reached else col, "e": col, "b": col, "c": T["dim"] if reached else col}, 2, x - w_, y - 14 - h_ * 2))
         out.append(P.bitmap_text(name if reached else "???", T["fg"] if reached else T["dim"], 1.5, x, 340, "middle"))
         out.append(f'<text x="{x:.0f}" y="{368}" font-size="11" fill="{T["dim"]}" text-anchor="middle">{need} sparks</text>')
     if cur < 1:
