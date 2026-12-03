@@ -18,8 +18,8 @@
   <text x="40" y="182" font-size="11" fill="#57606a">commits</text>
   <text x="190" y="182" font-size="11" font-weight="700" fill="#6e7781" text-anchor="end">SILVER</text>
   <rect x="40" y="194" width="150" height="6" rx="3" fill="#eaeef2"/>
-  <rect x="40" y="194" width="19.3" height="6" rx="3" fill="url(#fire)"/>
-  <text x="40" y="216" font-size="10.5" fill="#57606a">693 / 2,000</text>
+  <rect x="40" y="194" width="19.4" height="6" rx="3" fill="url(#fire)"/>
+  <text x="40" y="216" font-size="10.5" fill="#57606a">694 / 2,000</text>
 </g><g>
   <rect x="218" y="92" width="182" height="132" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
   <circle cx="382" cy="110" r="4" fill="#eaeef2" stroke="#d0d7de"/><circle cx="370" cy="110" r="4" fill="#6e7781" stroke="#d0d7de"/><circle cx="358" cy="110" r="4" fill="#b3541e" stroke="#d0d7de"/>
