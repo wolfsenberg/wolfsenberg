@@ -9,7 +9,7 @@
 <g clip-path="url(#win)">
   <rect width="1006" height="392" fill="#ffffff"/>
   <text x="24" y="66" font-size="17" font-weight="700" fill="#bc4c00">TROPHY ROOM</text>
-<text x="174" y="66" font-size="13" fill="#57606a">9/10 unlocked · 2 gold · Lv.19 Artificer</text>
+<text x="174" y="66" font-size="13" fill="#57606a">9/10 unlocked · 2 gold · Lv.18 Artificer</text>
 <text x="982" y="66" font-size="13" text-anchor="end" fill="#1a7f37">daily quest: feed the phoenix [✔]</text><g>
   <rect x="24" y="92" width="182" height="132" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
   <circle cx="188" cy="110" r="4" fill="#eaeef2" stroke="#d0d7de"/><circle cx="176" cy="110" r="4" fill="#6e7781" stroke="#d0d7de"/><circle cx="164" cy="110" r="4" fill="#b3541e" stroke="#d0d7de"/>
@@ -18,8 +18,8 @@
   <text x="40" y="182" font-size="11" fill="#57606a">commits</text>
   <text x="190" y="182" font-size="11" font-weight="700" fill="#6e7781" text-anchor="end">SILVER</text>
   <rect x="40" y="194" width="150" height="6" rx="3" fill="#eaeef2"/>
-  <rect x="40" y="194" width="19.2" height="6" rx="3" fill="url(#fire)"/>
-  <text x="40" y="216" font-size="10.5" fill="#57606a">692 / 2,000</text>
+  <rect x="40" y="194" width="19.3" height="6" rx="3" fill="url(#fire)"/>
+  <text x="40" y="216" font-size="10.5" fill="#57606a">693 / 2,000</text>
 </g><g>
   <rect x="218" y="92" width="182" height="132" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
   <circle cx="382" cy="110" r="4" fill="#eaeef2" stroke="#d0d7de"/><circle cx="370" cy="110" r="4" fill="#6e7781" stroke="#d0d7de"/><circle cx="358" cy="110" r="4" fill="#b3541e" stroke="#d0d7de"/>
@@ -49,7 +49,7 @@
   <text x="772" y="182" font-size="11" font-weight="700" fill="#bf8700" text-anchor="end">GOLD</text>
   <rect x="622" y="194" width="150" height="6" rx="3" fill="#eaeef2"/>
   <rect x="622" y="194" width="150.0" height="6" rx="3" fill="url(#fire)"/>
-  <text x="622" y="216" font-size="10.5" fill="#57606a">20 · MAXED</text>
+  <text x="622" y="216" font-size="10.5" fill="#57606a">18 · MAXED</text>
 </g><g>
   <rect x="800" y="92" width="182" height="132" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
   <circle cx="964" cy="110" r="4" fill="#eaeef2" stroke="#d0d7de"/><circle cx="952" cy="110" r="4" fill="#6e7781" stroke="#d0d7de"/><circle cx="940" cy="110" r="4" fill="#b3541e" stroke="#d0d7de"/>
@@ -58,8 +58,8 @@
   <text x="816" y="182" font-size="11" fill="#57606a">repositories</text>
   <text x="966" y="182" font-size="11" font-weight="700" fill="#6e7781" text-anchor="end">SILVER</text>
   <rect x="816" y="194" width="150" height="6" rx="3" fill="#eaeef2"/>
-  <rect x="816" y="194" width="73.3" height="6" rx="3" fill="url(#fire)"/>
-  <text x="816" y="216" font-size="10.5" fill="#57606a">52 / 75</text>
+  <rect x="816" y="194" width="40.0" height="6" rx="3" fill="url(#fire)"/>
+  <text x="816" y="216" font-size="10.5" fill="#57606a">42 / 75</text>
 </g><g>
   <rect x="24" y="236" width="182" height="132" rx="12" fill="#ffffff" stroke="#d0d7de"/>
   <circle cx="188" cy="254" r="4" fill="#eaeef2" stroke="#d0d7de"/><circle cx="176" cy="254" r="4" fill="#eaeef2" stroke="#d0d7de"/><circle cx="164" cy="254" r="4" fill="#eaeef2" stroke="#d0d7de"/>
