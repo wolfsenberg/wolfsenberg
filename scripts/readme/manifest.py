@@ -14,7 +14,7 @@ MANIFEST = [
     ("WB-400", "cloud, tooling", "AWS, Google Cloud, Vercel, Docker, Git, GitHub, GitLab, npm, pnpm"),
     ("WB-500", "iot", "Arduino C++, MQTT over Mosquitto"),
     ("WB-600", "creative", "Photoshop, Premiere Pro, After Effects"),
-    ("WB-700", "also aboard", "JWT, Filament, Pandas, NumPy"),
+    ("WB-700", "also", "JWT, Filament, Pandas, NumPy"),
 ]
 OBJECTIVES = [
     ("web systems", "full-stack platforms, APIs, dashboards and database-driven apps"),

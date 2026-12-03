@@ -230,9 +230,9 @@ def _log(s: dict, n: dict, T: dict) -> str:
         d = today - dt.timedelta(days=k)
         v = days.get(d.isoformat(), 0)
         if v:
-            note = f"fed {v} spark{'s' if v != 1 else ''}" + (" so far" if k == 0 else "") + ("." if v < 10 else ". visibly grew.")
+            note = f"{v} contribution{'s' if v != 1 else ''}" + (" so far" if k == 0 else "") + ("." if v < 10 else ". strong growth.")
         else:
-            note = "nothing yet today." if k == 0 else "no food. went hungry."
+            note = "none yet today." if k == 0 else "no contributions."
         out.append(f'<text x="{x0}" y="{434 + k*20}" font-size="12.5" fill="{T["dim"]}" xml:space="preserve">'
                    f'day {s["age_days"] - k:<5}<tspan fill="{T["fg"] if v else T["dim"]}">{escape(note)}</tspan></text>')
     return "".join(out)

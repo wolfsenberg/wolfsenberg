@@ -32,7 +32,7 @@ def _met(s, T) -> str:
     out = [P.bitmap_text("MISSION ELAPSED TIME", T["dim"], 1.5, 32, 74),
            P.bitmap_text(clock, T["orange"], 5, 32, 92),
            P.bitmap_text("DAYS        HRS     MIN", T["dim"], 1.5, 34, 134)]
-    facts = [("launch", f"{s['launch'].strftime('%d %b %Y')}, the day the account was made"),
+    facts = [("launch", f"{s['launch'].strftime('%d %b %Y')}, account created"),
              ("phase", f"{s['stage_name']}, {s['stage'] + 1} of 5"),
              ("next", f"{STAGES[s['stage'] + 1][0]} at {nxt} sparks, {nxt - s['sparks']} to go" if nxt else "final phase reached")]
     for k, (a, b) in enumerate(facts):

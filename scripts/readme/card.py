@@ -92,7 +92,7 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     tool = lambda name, arg: [("▸ ", "red"), (name, "fg"), ("  " + arg, "dim")]
     res = lambda first, txt, key="fg": [("  └ " if first else "    ", "faint"), (txt, key)]
 
-    L.append([("❯ ", "pink"), ("who is ", "fg"), (d["login"], "fg"), ("?", "fg")])
+    L.append([("$ ", "orange"), ("profile ", "fg"), (d["login"], "fg")])
     L.append([])
     L.append(tool("read", "about.md"))
     for k, line in enumerate(PROFILE["about"]):
@@ -115,15 +115,15 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     L.append(tool("plan", ""))
     nxt = s["next_need"]
     todos = [
-        (s["today_count"] > 0, "feed embi today (any contribution)"),
-        (s["streak"] >= 7, f"keep a 7 day streak ({s['streak']} so far)"),
-        (s["recent_pr"], "land a pull request this week"),
-        (nxt is None, f"evolve embi: {s['sparks']}/{nxt} sparks" if nxt else "embi is a phoenix"),
+        (s["today_count"] > 0, "ship something today"),
+        (s["streak"] >= 7, f"hold a 7-day streak (currently {s['streak']})"),
+        (s["recent_pr"], "merge a pull request this week"),
+        (nxt is None, f"reach {nxt} contributions this year ({s['sparks']})" if nxt else "900 contributions this year"),
     ]
     for done, txt in todos:
         L.append([("    ", "faint"), ("[x] " if done else "[ ] ", "green" if done else "dim"), (txt, "dim" if done else "fg")])
 
-    col = dict(fg=T["fg"], dim=T["dim"], faint=T["faint"], red=T["red"], pink=T["pink"], amber=T["amber"], green=T["green"])
+    col = dict(fg=T["fg"], dim=T["dim"], faint=T["faint"], red=T["red"], pink=T["pink"], orange=T["orange"], amber=T["amber"], green=T["green"])
 
     def span(tx, k):
         c = k[2:] if k.startswith("c:") else col[k]
@@ -133,7 +133,7 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
             for i, ln in enumerate(L) if ln]
     wy = 94 + len(L) * lh + 8
     working = s["latest_repo"] or d["login"]
-    body.append(_spinner(x0, wy - 10, T["pink"], T["faint"]))
+    body.append(_spinner(x0, wy - 10, T["orange"], T["faint"]))
     body.append(f'<text x="{x0 + 20}" y="{wy}" font-size="13.5" fill="{T["dim"]}" xml:space="preserve">working in <tspan fill="{T["fg"]}">{escape(working)}</tspan></text>')
 
     # ── status bar ──
@@ -141,10 +141,10 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     frac = (s["xp"] - s["floor_xp"]) / span_xp
     by = H - 44
     bar = [f'<rect x="14" y="{by}" width="{W - 28}" height="30" fill="{T["panel"]}" stroke="{T["rule"]}"/>',
-           f'<rect x="14" y="{by}" width="74" height="30" fill="{T["pink"]}"/>',
-           f'<text x="51" y="{by + 20}" font-size="13" font-weight="700" fill="{T["bg"]}" text-anchor="middle">embi</text>',
-           f'<text x="102" y="{by + 20}" font-size="12.5" fill="{T["fg"]}">lv {s["level"]} {s["rank"]}</text>']
-    bx = 102 + len(f"lv {s['level']} {s['rank']}") * 7.6 + 14
+           f'<rect x="14" y="{by}" width="74" height="30" fill="{T["orange"]}"/>',
+           f'<text x="51" y="{by + 20}" font-size="13" font-weight="700" fill="{T["bg"]}" text-anchor="middle">online</text>',
+           f'<text x="102" y="{by + 20}" font-size="12.5" fill="{T["fg"]}">level {s["level"]}</text>']
+    bx = 102 + len(f"level {s['level']}") * 7.6 + 14
     for k in range(20):
         on = k < round(frac * 20)
         bar.append(f'<rect x="{bx + k*7:.0f}" y="{by + 10}" width="5" height="10" fill="{T["amber"] if on else T["faint"]}"/>')
