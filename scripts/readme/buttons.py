@@ -4,6 +4,7 @@ from __future__ import annotations
 from . import pixel as P
 
 BUTTONS = {
+    "contact": ("LET'S TALK", "#226448", "#7ee0a8", "#153f2e"),
     "linkedin": ("LINKEDIN", "#3d5fd6", "#6f9bff", "#1f3a96"),
     "portfolio": ("PORTFOLIO", "#c62828", "#ff6b6b", "#7a1616"),
 }

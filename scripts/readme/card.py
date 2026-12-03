@@ -1,4 +1,4 @@
-"""Hero panel: an agent session. Left pane is a live ASCII feed of the GitHub avatar, right pane a transcript."""
+"""Flight computer: a compact introduction, with the live ASCII portrait intact."""
 from __future__ import annotations
 
 import colorsys
@@ -6,18 +6,7 @@ import io
 import math
 from xml.sax.saxutils import escape
 
-from . import pixel as P
 from .frame import THEMES, sheet
-
-PROFILE = {
-    "about": [
-        "Geinel, IT student and generalist.",
-        "Full-stack web, IoT, cloud and creative work.",
-        "Technical project manager at AWS SBG PUP.",
-        "Creatives at AWSUG e:Novators PH.",
-        "Compliance analyst, cloud solutions at GDGPUP.",
-    ],
-}
 
 COLS, ROWS = 80, 62
 RAMP = " .:-=+*xX#%@"
@@ -60,96 +49,46 @@ def portrait(avatar: bytes | None) -> list[list[tuple[str, str | None]]]:
     return out
 
 
-def _spinner(x: float, y: float, color: str, dim: str) -> str:
-    """8-dot pixel spinner, one lit dot walking round the ring."""
-    pts = [(1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1), (0, 0)]
-    out = []
-    for i, (px, py) in enumerate(pts):
-        vals = ";".join(color if (k - i) % 8 in (0, 1) else dim for k in range(8))
-        out.append(f'<rect x="{x + px*4}" y="{y + py*4}" width="3" height="3" fill="{dim}">'
-                   f'<animate attributeName="fill" values="{vals}" dur=".8s" calcMode="discrete" repeatCount="indefinite"/></rect>')
-    return "".join(out)
-
-
 def render(s: dict, avatar: bytes | None, theme: str) -> str:
     T = THEMES[theme]
-    d, t = s["data"], s["data"]["totals"]
-    W, H = 1000, 744
-    cam_w = 460
+    W, H = 1000, 520
+    cam_w = 320
 
-    # ── left: camera pane (always dark, it's a feed) ──
-    art = portrait(avatar)
-    cam = [f'<rect x="14" y="64" width="{cam_w - 14}" height="{H - 64 - 58}" fill="#0f1220"/>']
-    for i, runs in enumerate(art):
+    # The portrait keeps the original character while giving the offer more room.
+    cam = [f'<rect x="14" y="64" width="{cam_w - 14}" height="398" fill="#0f1220"/>']
+    for i, runs in enumerate(portrait(avatar)):
         spans = "".join(f'<tspan fill="{c}">{escape(tx)}</tspan>' if c else escape(tx) for tx, c in runs)
-        cam.append(f'<text x="24" y="{90 + i*10}" font-size="9" xml:space="preserve">{spans}</text>')
-    cam.append(f'<rect x="24" y="{H - 82}" width="7" height="7" fill="#e23b3b"><animate attributeName="opacity" values="1;0" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/></rect>')
-    cam.append(f'<text x="38" y="{H - 75}" font-size="11" fill="#7c84a6">cam0  github.com/{escape(d["login"])}.png</text>')
+        cam.append(f'<text x="24" y="{82 + i*5.8:.1f}" font-size="5.7" xml:space="preserve">{spans}</text>')
+    cam.append('<rect x="24" y="438" width="7" height="7" fill="#e23b3b"/>')
+    cam.append('<text x="38" y="445" font-size="11" fill="#7c84a6">cam0 / wolfsenberg</text>')
 
-    # ── right: transcript ──
-    x0, lh = cam_w + 22, 19
-    L: list[list[tuple[str, str]]] = []
-    tool = lambda name, arg: [("▸ ", "red"), (name, "fg"), ("  " + arg, "dim")]
-    res = lambda first, txt, key="fg": [("  └ " if first else "    ", "faint"), (txt, key)]
+    x = cam_w + 24
+    body = []
 
-    L.append([("$ ", "orange"), ("profile ", "fg"), (d["login"], "fg")])
-    L.append([])
-    L.append(tool("read", "about.md"))
-    for k, line in enumerate(PROFILE["about"]):
-        L.append(res(k == 0, line))
-    L.append([])
-    L.append(tool("query", f"api.github.com/users/{d['login']}"))
-    L.append(res(True, f"{d['repos']} repos, {t['commits'] + t['private']:,} commits, {t['prs']:,} pull requests"))
-    L.append(res(False, f"{t['issues']:,} issues, {d['followers']} followers, {d['stars']} stars"))
-    L.append(res(False, f"online for {s['uptime']}", "dim"))
-    langs = [("    ", "faint")]
-    for name, color, frac in s["langs"][:4]:
-        langs += [("■ ", "c:" + color), (f"{name.lower()} {frac*100:.0f}%   ", "dim")]
-    L.append(langs)
-    L.append([])
-    L.append(tool("tail", "activity.log"))
-    for k, (when, what) in enumerate(s["feed"][:5] or [("", "quiet for now")]):
-        what = what if len(what) <= 52 else what[:51] + "…"
-        L.append([("  └ " if k == 0 else "    ", "faint"), (f"{when:>3}  ", "amber"), (what, "fg")])
-    L.append([])
-    L.append(tool("plan", ""))
-    nxt = s["next_need"]
-    todos = [
-        (s["today_count"] > 0, "ship something today"),
-        (s["streak"] >= 7, f"hold a 7-day streak (currently {s['streak']})"),
-        (s["recent_pr"], "merge a pull request this week"),
-        (nxt is None, f"reach {nxt} contributions this year ({s['sparks']})" if nxt else "900 contributions this year"),
-    ]
-    for done, txt in todos:
-        L.append([("    ", "faint"), ("[x] " if done else "[ ] ", "green" if done else "dim"), (txt, "dim" if done else "fg")])
+    def line(y: int, text: str, size: int = 15, color: str = "fg", bold: bool = False):
+        weight = ' font-weight="700"' if bold else ''
+        body.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{T[color]}"{weight}>{escape(text)}</text>')
 
-    col = dict(fg=T["fg"], dim=T["dim"], faint=T["faint"], red=T["red"], pink=T["pink"], orange=T["orange"], amber=T["amber"], green=T["green"])
+    line(100, "Geinel Dungao", 30, bold=True)
+    line(130, "Full-stack developer / connected hardware", 18, "orange")
+    line(158, "IT student at PUP, Philippines.", 14, "dim")
 
-    def span(tx, k):
-        c = k[2:] if k.startswith("c:") else col[k]
-        return f'<tspan fill="{c}">{escape(tx)}</tspan>'
+    line(202, "$ build --with geinel", 15, "orange")
+    line(232, "Websites, dashboards and APIs.", 17)
+    line(258, "Device integrations and live sensor interfaces.", 17)
+    line(284, "From frontend and backend to deployment.", 15, "dim")
 
-    body = [f'<text x="{x0}" y="{94 + i*lh}" font-size="13.5" xml:space="preserve">{"".join(span(a, b) for a, b in ln)}</text>'
-            for i, ln in enumerate(L) if ln]
-    wy = 94 + len(L) * lh + 8
-    working = s["latest_repo"] or d["login"]
-    body.append(_spinner(x0, wy - 10, T["orange"], T["faint"]))
-    body.append(f'<text x="{x0 + 20}" y="{wy}" font-size="13.5" fill="{T["dim"]}" xml:space="preserve">working in <tspan fill="{T["fg"]}">{escape(working)}</tspan></text>')
+    line(330, "read experience.md", 14, "orange")
+    line(355, "Web & IoT development internships at Cornersteel.", 15)
+    line(379, "Technical project management at AWS Cloud Club PUP.", 15)
 
-    # ── status bar ──
-    span_xp = s["ceil_xp"] - s["floor_xp"]
-    frac = (s["xp"] - s["floor_xp"]) / span_xp
+    line(425, "Explore the work below. Let's talk about yours.", 15)
+    line(449, "geineldungao012@gmail.com", 14, "dim")
+
     by = H - 44
     bar = [f'<rect x="14" y="{by}" width="{W - 28}" height="30" fill="{T["panel"]}" stroke="{T["rule"]}"/>',
            f'<rect x="14" y="{by}" width="74" height="30" fill="{T["orange"]}"/>',
-           f'<text x="51" y="{by + 20}" font-size="13" font-weight="700" fill="{T["bg"]}" text-anchor="middle">online</text>',
-           f'<text x="102" y="{by + 20}" font-size="12.5" fill="{T["fg"]}">level {s["level"]}</text>']
-    bx = 102 + len(f"level {s['level']}") * 7.6 + 14
-    for k in range(20):
-        on = k < round(frac * 20)
-        bar.append(f'<rect x="{bx + k*7:.0f}" y="{by + 10}" width="5" height="10" fill="{T["amber"] if on else T["faint"]}"/>')
-    bar.append(f'<text x="{bx + 148:.0f}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}">{s["xp"] - s["floor_xp"]:,}/{span_xp:,} xp</text>')
-    bar.append(f'<text x="{W - 28}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">streak {s["streak"]}d, best {s["best_streak"]}d</text>')
-
-    content = "".join(cam) + "".join(body) + "".join(bar)
-    return sheet(W, H, theme, 1, "flight computer", s["sync"], content)
+           f'<text x="51" y="{by + 20}" font-size="13" font-weight="700" fill="{T["bg"]}" text-anchor="middle">build</text>',
+           f'<text x="102" y="{by + 20}" font-size="12.5" fill="{T["fg"]}">web / hardware / creative technology</text>',
+           f'<text x="972" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">github.com/wolfsenberg</text>']
+    return sheet(W, H, theme, 1, "flight computer", s["sync"], "".join(cam + body + bar))
