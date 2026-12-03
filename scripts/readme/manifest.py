@@ -23,7 +23,7 @@ OBJECTIVES = [
     ("creative tech", "UI assets, video editing, motion graphics, community visuals"),
     ("leadership", "planning, coordination, documentation and delivery"),
 ]
-MOTTO = "I connect software, hardware and design to solve practical problems."
+MOTTO = "Being a generalist isn't a weakness. It's the reason I lead."
 
 
 def render(s: dict, theme: str) -> str:
