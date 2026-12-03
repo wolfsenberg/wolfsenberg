@@ -18,7 +18,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from readme import buttons, card, data, inventory, skyline, tama  # noqa: E402
+from readme import buttons, card, data, flightlog, manifest, patches, tama  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -63,19 +63,19 @@ def main():
     else:
         avatar = data.fetch_avatar(snap.get("avatar_url") or f"https://github.com/{snap['login']}.png?size=400")
 
-    out = {
-        "agent-dark.svg": card.render(s, avatar, "dark"),
-        "agent-light.svg": card.render(s, avatar, "light"),
-        "embi-dark.svg": tama.render(s, "dark"),
-        "embi-light.svg": tama.render(s, "light"),
-        "nightshift-dark.svg": skyline.render(s, "dark"),
-        "nightshift-light.svg": skyline.render(s, "light"),
-        "inventory-dark.svg": inventory.render(s, "dark"),
-        "inventory-light.svg": inventory.render(s, "light"),
-    }
+    out = {}
+    for theme in ("dark", "light"):
+        out[f"01-flight-computer-{theme}.svg"] = card.render(s, avatar, theme)
+        out[f"02-specimen-{theme}.svg"] = tama.render(s, theme)
+        out[f"03-flight-log-{theme}.svg"] = flightlog.render(s, theme)
+        out[f"04-patches-{theme}.svg"] = patches.render(s, theme)
+        out[f"05-manifest-{theme}.svg"] = manifest.render(s, theme)
     for key, spec in buttons.BUTTONS.items():
         out[f"btn-{key}.svg"] = buttons.render(*spec)
     os.makedirs(a.out, exist_ok=True)
+    for old in os.listdir(a.out):  # drop assets from earlier layouts
+        if old.endswith(".svg") and old not in out:
+            os.remove(os.path.join(a.out, old))
     for name, svg in out.items():
         with open(os.path.join(a.out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(svg)

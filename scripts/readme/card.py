@@ -7,7 +7,7 @@ import math
 from xml.sax.saxutils import escape
 
 from . import pixel as P
-from .frame import FONT, THEMES, pane
+from .frame import THEMES, sheet
 
 PROFILE = {
     "about": [
@@ -74,17 +74,17 @@ def _spinner(x: float, y: float, color: str, dim: str) -> str:
 def render(s: dict, avatar: bytes | None, theme: str) -> str:
     T = THEMES[theme]
     d, t = s["data"], s["data"]["totals"]
-    W, H = 1000, 720
+    W, H = 1000, 744
     cam_w = 460
 
     # ── left: camera pane (always dark, it's a feed) ──
     art = portrait(avatar)
-    cam = [f'<rect x="12" y="44" width="{cam_w - 12}" height="{H - 44 - 40}" rx="6" fill="#0f1220"/>']
+    cam = [f'<rect x="14" y="64" width="{cam_w - 14}" height="{H - 64 - 58}" fill="#0f1220"/>']
     for i, runs in enumerate(art):
         spans = "".join(f'<tspan fill="{c}">{escape(tx)}</tspan>' if c else escape(tx) for tx, c in runs)
-        cam.append(f'<text x="22" y="{70 + i*10}" font-size="9" xml:space="preserve">{spans}</text>')
-    cam.append(f'<rect x="24" y="{H - 74}" width="7" height="7" fill="#e23b3b"><animate attributeName="opacity" values="1;0" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/></rect>')
-    cam.append(f'<text x="38" y="{H - 67}" font-size="11" fill="#7c84a6">cam0  github.com/{escape(d["login"])}.png</text>')
+        cam.append(f'<text x="24" y="{90 + i*10}" font-size="9" xml:space="preserve">{spans}</text>')
+    cam.append(f'<rect x="24" y="{H - 82}" width="7" height="7" fill="#e23b3b"><animate attributeName="opacity" values="1;0" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/></rect>')
+    cam.append(f'<text x="38" y="{H - 75}" font-size="11" fill="#7c84a6">cam0  github.com/{escape(d["login"])}.png</text>')
 
     # ── right: transcript ──
     x0, lh = cam_w + 22, 19
@@ -129,9 +129,9 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
         c = k[2:] if k.startswith("c:") else col[k]
         return f'<tspan fill="{c}">{escape(tx)}</tspan>'
 
-    body = [f'<text x="{x0}" y="{72 + i*lh}" font-size="13.5" xml:space="preserve">{"".join(span(a, b) for a, b in ln)}</text>'
+    body = [f'<text x="{x0}" y="{94 + i*lh}" font-size="13.5" xml:space="preserve">{"".join(span(a, b) for a, b in ln)}</text>'
             for i, ln in enumerate(L) if ln]
-    wy = 72 + len(L) * lh + 8
+    wy = 94 + len(L) * lh + 8
     working = s["latest_repo"] or d["login"]
     body.append(_spinner(x0, wy - 10, T["pink"], T["faint"]))
     body.append(f'<text x="{x0 + 20}" y="{wy}" font-size="13.5" fill="{T["dim"]}" xml:space="preserve">working in <tspan fill="{T["fg"]}">{escape(working)}</tspan></text>')
@@ -139,18 +139,17 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     # ── status bar ──
     span_xp = s["ceil_xp"] - s["floor_xp"]
     frac = (s["xp"] - s["floor_xp"]) / span_xp
-    by = H - 30
-    bar = [f'<rect x="0" y="{by}" width="{W}" height="30" fill="{T["bar"]}"/>',
-           f'<rect x="0" y="{by}" width="74" height="30" fill="{T["pink"]}"/>',
-           f'<text x="37" y="{by + 20}" font-size="13" font-weight="700" fill="{T["bg"]}" text-anchor="middle">embi</text>',
-           f'<text x="88" y="{by + 20}" font-size="12.5" fill="{T["fg"]}">lv {s["level"]} {s["rank"]}</text>']
-    bx = 88 + len(f"lv {s['level']} {s['rank']}") * 7.6 + 14
+    by = H - 44
+    bar = [f'<rect x="14" y="{by}" width="{W - 28}" height="30" fill="{T["panel"]}" stroke="{T["rule"]}"/>',
+           f'<rect x="14" y="{by}" width="74" height="30" fill="{T["pink"]}"/>',
+           f'<text x="51" y="{by + 20}" font-size="13" font-weight="700" fill="{T["bg"]}" text-anchor="middle">embi</text>',
+           f'<text x="102" y="{by + 20}" font-size="12.5" fill="{T["fg"]}">lv {s["level"]} {s["rank"]}</text>']
+    bx = 102 + len(f"lv {s['level']} {s['rank']}") * 7.6 + 14
     for k in range(20):
         on = k < round(frac * 20)
         bar.append(f'<rect x="{bx + k*7:.0f}" y="{by + 10}" width="5" height="10" fill="{T["amber"] if on else T["faint"]}"/>')
     bar.append(f'<text x="{bx + 148:.0f}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}">{s["xp"] - s["floor_xp"]:,}/{span_xp:,} xp</text>')
-    stamp = s["local"].strftime("%H:%M PHT, %b %d").replace(" 0", " ")
-    bar.append(f'<text x="{W - 14}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">{s["streak"]}d streak   synced {stamp}</text>')
+    bar.append(f'<text x="{W - 28}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">streak {s["streak"]}d, best {s["best_streak"]}d</text>')
 
     content = "".join(cam) + "".join(body) + "".join(bar)
-    return pane(W, H, theme, [("1", "agent", True), ("2", "embi", False), ("3", "nightshift", False)], content)
+    return sheet(W, H, theme, 1, "flight computer", s["sync"], content)

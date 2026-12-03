@@ -233,7 +233,9 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
                     (now - dt.datetime.fromisoformat(e["at"].replace("Z", "+00:00"))).days < 7 for e in data.get("events", []))
 
     return dict(
-        data=data, now=now, local=local, night=local.hour >= 22 or local.hour < 6, today=today,
+        data=data, now=now, local=local, sync=local.strftime("SYNC %H:%M PHT %d %b"),
+        met=(now - dt.datetime.fromisoformat(data["created_at"].replace("Z", "+00:00"))),
+        launch=dt.date.fromisoformat(data["created_at"][:10]), night=local.hour >= 22 or local.hour < 6, today=today,
         today_count=vals[-1], sparks=sparks, streak=streak, best_streak=best, idle=idle, active7=active7,
         stage=stage, stage_name=STAGES[stage][0], next_need=STAGES[stage + 1][1] if stage < 4 else None,
         xp=xp, level=level, rank=rank, floor_xp=50 * level * (level + 1), ceil_xp=50 * (level + 1) * (level + 2),

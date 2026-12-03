@@ -1,11 +1,11 @@
-"""The tamagotchi: embi, a kawaii firebird that lives on contributions."""
+"""Sheet 2: the specimen. The tamagotchi drawn like a technical diagram, live stats as callouts."""
 from __future__ import annotations
 
 from xml.sax.saxutils import escape
 
 from . import pixel as P
 from .data import STAGES
-from .frame import THEMES, pane
+from .frame import THEMES, sheet
 
 SHELL, SHELL_EDGE, SHELL_INK, BEZEL = "#ffb3c7", "#e7869f", "#b8486c", "#ffe4ec"
 LCD, LCD_NIGHT, INK, HALF = "#b9c79a", "#8e9b72", "#26301f", "#6d7a55"
@@ -93,8 +93,8 @@ def _lcd(s: dict, n: dict, x: float, y: float, w: float, h: float) -> str:
     return "".join(out)
 
 
-def _device(s: dict, n: dict, cx: float) -> str:
-    top, bot, hw = 52, 482, 168
+def _device(s: dict, n: dict, cx: float, top: float) -> tuple[str, dict]:
+    bot, hw = top + 430, 168
     egg = (f"M{cx},{top} C{cx + hw*.72},{top} {cx + hw},{top + 150} {cx + hw*.99},{top + 255} "
            f"C{cx + hw*.97},{bot - 60} {cx + hw*.55},{bot} {cx},{bot} C{cx - hw*.55},{bot} {cx - hw*.97},{bot - 60} {cx - hw*.99},{top + 255} "
            f"C{cx - hw},{top + 150} {cx - hw*.72},{top} {cx},{top} Z")
@@ -114,90 +114,78 @@ def _device(s: dict, n: dict, cx: float) -> str:
         "medicine": n["sick"], "bath": n["poop"] > 0, "meter": True, "scold": False,
         "call": n["ashes"] or n["sick"] or n["hunger"] <= 1,
     }
-    icons = list(P.TAMA_ICONS)
-    for k, name in enumerate(icons):
+    for k, name in enumerate(P.TAMA_ICONS):
         row, col = divmod(k, 4)
         ix = bx + 30 + col * 48
         iy = by + 12 if row == 0 else by + bh - 30
         on = active[name]
         blinky = '<animate attributeName="opacity" values="1;.25" dur="1s" calcMode="discrete" repeatCount="indefinite"/>' if on and name == "call" else ""
         out.append(f'<g>{P.sprite(P.TAMA_ICONS[name], SHELL_INK if on else "#f2b8c9", 2.25, ix, iy)}{blinky}</g>')
-    out.append(_lcd(s, n, bx + 20, by + 42, bw - 40, bh - 84))
-    for k, (dx, dy, r) in enumerate([(-58, 380, 15), (0, 400, 17), (58, 380, 15)]):
-        out.append(f'<g shape-rendering="geometricPrecision"><circle cx="{cx + dx}" cy="{dy + 4}" r="{r}" fill="#a8243a"/><circle cx="{cx + dx}" cy="{dy}" r="{r}" fill="#e23b3b"/></g>'
-                   f'<rect x="{cx + dx - r*.45:.0f}" y="{dy - r*.55:.0f}" width="{r*.4:.0f}" height="{r*.3:.0f}" fill="#ff8d8d"/>')
-    return "".join(out)
+    lx, ly, lw, lh = bx + 20, by + 42, bw - 40, bh - 84
+    out.append(_lcd(s, n, lx, ly, lw, lh))
+    for dx, dy, r in [(-58, 328, 15), (0, 348, 17), (58, 328, 15)]:
+        yy = top + dy
+        out.append(f'<g shape-rendering="geometricPrecision"><circle cx="{cx + dx}" cy="{yy + 4}" r="{r}" fill="#a8243a"/><circle cx="{cx + dx}" cy="{yy}" r="{r}" fill="#e23b3b"/></g>'
+                   f'<rect x="{cx + dx - r*.45:.0f}" y="{yy - r*.55:.0f}" width="{r*.4:.0f}" height="{r*.3:.0f}" fill="#ff8d8d"/>')
+    anchors = dict(
+        ring=(cx, top - 17), icons=(bx + 183, by + 21), clock=(lx + 2, ly + 14), hearts=(lx + lw - 2, ly + 14),
+        pet=(lx + lw / 2 - 8, ly + lh - 44), waste=(lx + lw - 20, ly + lh - 22),
+        shell_hi=(cx - hw + 10, top + 170), shell_lo=(cx - hw + 4, top + 290),
+        btn_l=(cx - 58, top + 328), btn_r=(cx + 58, top + 328), bot=bot, hw=hw,
+    )
+    return "".join(out), anchors
 
 
-def _ladder(s: dict, T: dict, x: float) -> str:
-    out = [f'<text x="{x}" y="66" font-size="12.5" fill="{T["dim"]}">evolutions</text>']
-    for k, (name, need) in enumerate(STAGES):
-        y = 84 + k * 82
-        rows = P.PET[P.PET_ORDER[k]]
-        reached = k <= s["stage"]
-        sc = 2.5
-        w, h = P.size(rows)
-        color = T["fg"] if reached else T["faint"]
-        sil = {"#": color, "o": color if not reached else T["dim"], "e": color}
-        out.append(P.sprite(rows, sil, sc, x + 30 - w * sc / 2, y + 26 - h * sc / 2))
-        label = name if reached else "???"
-        out.append(f'<text x="{x + 76}" y="{y + 24}" font-size="13" fill="{T["fg"] if reached else T["dim"]}">{label}</text>')
-        out.append(f'<text x="{x + 76}" y="{y + 42}" font-size="11.5" fill="{T["dim"]}">{need} sparks</text>')
-        if k == s["stage"]:
-            out.append(f'<rect x="{x - 10}" y="{y + 8}" width="4" height="40" fill="{T["pink"]}"/>')
-    return "".join(out)
-
-
-def _log(s: dict, n: dict, T: dict, x: float) -> str:
-    out = []
-    y = 74
-    out.append(f'<text x="{x}" y="{y}" font-size="22" font-weight="700" fill="{T["pink"]}">embi</text>')
-    stage_txt = f"a {s['stage_name']}, stage {s['stage'] + 1} of 5" if not n["ashes"] else "an egg again, reborn from ash"
-    out.append(f'<text x="{x + 70}" y="{y}" font-size="13" fill="{T["dim"]}">{stage_txt}</text>')
-
-    def row(yy, label, value_svg="", value_txt=None):
-        out.append(f'<text x="{x}" y="{yy}" font-size="13" fill="{T["dim"]}">{label}</text>')
-        if value_txt is not None:
-            out.append(f'<text x="{x + 92}" y="{yy}" font-size="13" fill="{T["fg"]}">{escape(value_txt)}</text>')
-        out.append(value_svg)
-
-    def hearts(yy, k):
-        return "".join(P.sprite(P.HEART if i < k else P.HEART_EMPTY, T["red"] if i < k else T["faint"], 2.5, x + 92 + i * 22, yy - 13) for i in range(4))
-
-    y += 40
-    row(y, "hunger", hearts(y, n["hunger"]))
-    y += 28
-    row(y, "happy", hearts(y, n["happy"]))
-    y += 28
-    nxt = s["next_need"]
-    prev = STAGES[s["stage"]][1]
-    frac = 1 if nxt is None else (s["sparks"] - prev) / (nxt - prev)
-    seg = "".join(f'<rect x="{x + 92 + i*9}" y="{y - 11}" width="7" height="12" fill="{T["amber"] if i < round(frac*18) else T["faint"]}"/>' for i in range(18))
-    row(y, "sparks", seg + f'<text x="{x + 92 + 18*9 + 8}" y="{y}" font-size="13" fill="{T["fg"]}">{s["sparks"]}{f" / {nxt}" if nxt else ""}</text>')
-    y += 28
-    row(y, "age", value_txt=f"{s['age_days']:,} days")
-    out.append(f'<text x="{x + 200}" y="{y}" font-size="13" fill="{T["dim"]}">weight <tspan fill="{T["fg"]}">{s["data"]["repos"]} g</tspan></text>')
-    y += 28
-    row(y, "streak", value_txt=f"{s['streak']} day{'s' if s['streak'] != 1 else ''}, best {s['best_streak']}")
-    y += 28
-    row(y, "last fed", value_txt=s["last_fed"])
-    y += 40
-    out.append(f'<text x="{x}" y="{y}" font-size="13" fill="{T["pink"]}">❯ <tspan fill="{T["fg"]}">{escape(n["status"])}</tspan></text>')
-    y += 40
-    for line in ["it eats contributions: commits, pull requests,", "issues, reviews. quiet days make it hungry",
-                 "and messy. seven of them and it burns down", "to an egg and starts over."]:
-        out.append(f'<text x="{x}" y="{y}" font-size="12" fill="{T["dim"]}">{line}</text>')
-        y += 18
-    out.append(f'<text x="{x}" y="{y + 10}" font-size="12" fill="{T["dim"]}">weight is one gram per repository.</text>')
+def _callout(T, letter, label, value, note, anchor, x, y, side):
+    """Drawing callout: lettered balloon, leader line to the part, label, value and note."""
+    ax, ay = anchor
+    out = [f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{ax:.0f}" y2="{ay:.0f}" stroke="{T["dim"]}" stroke-opacity=".75" stroke-width="1" shape-rendering="geometricPrecision"/>',
+           f'<circle cx="{ax:.0f}" cy="{ay:.0f}" r="3" fill="{T["orange"]}" shape-rendering="geometricPrecision"/>',
+           f'<circle cx="{x:.0f}" cy="{y:.0f}" r="11" fill="{T["panel"]}" stroke="{T["rule"]}" shape-rendering="geometricPrecision"/>',
+           P.bitmap_text(letter, T["orange"], 1.5, x + .5, y - 5, "middle")]
+    tx = x + 20 if side == "right" else x - 20
+    anc = "start" if side == "right" else "end"
+    out.append(P.bitmap_text(label, T["orange"], 1.5, tx, y - 6, anc))
+    out.append(f'<text x="{tx:.0f}" y="{y + 22:.0f}" font-size="13" fill="{T["fg"]}" text-anchor="{anc}">{escape(value)}</text>')
+    if note:
+        out.append(f'<text x="{tx:.0f}" y="{y + 39:.0f}" font-size="11" fill="{T["dim"]}" text-anchor="{anc}">{escape(note)}</text>')
     return "".join(out)
 
 
 def render(s: dict, theme: str) -> str:
     T = THEMES[theme]
     n = needs(s)
+    W, H, cx, top = 1000, 600, 500, 112
+    dev, A = _device(s, n, cx, top)
+    stage = s["stage_name"] if not n["ashes"] else "egg, reborn from ash"
+    nxt = s["next_need"]
+    head, _, tail = n["status"].partition(". ")
+    left = [
+        ("H", "AGE", f"{s['age_days']:,} days", f"hatched {s['launch'].strftime('%d %b %Y')}", A["ring"]),
+        ("J", "CLOCK", s["local"].strftime("%H:%M PHT"), "sleeps 22:00 to 06:00", A["clock"]),
+        ("K", "HAPPY", f"{n['happy']} of 4", f"active {s['active7']} of the last 7 days", A["shell_hi"]),
+        ("L", "MASS", f"{s['data']['repos']} g", "one gram per repository", A["shell_lo"]),
+        ("M", "STREAK", f"{s['streak']} day{'s' if s['streak'] != 1 else ''}", f"best run {s['best_streak']} days", A["btn_l"]),
+    ]
+    right = [
+        ("A", "STATUS", head + ("." if tail else ""), tail, A["icons"]),
+        ("B", "HUNGER", f"{n['hunger']} of 4", "one heart lost per quiet day", A["hearts"]),
+        ("C", "SPECIMEN", f"embi, {stage}", f"stage {s['stage'] + 1} of 5, {s['sparks']}{f'/{nxt}' if nxt else ''} sparks", A["pet"]),
+        ("D", "WASTE", f"{n['poop']} unit{'s' if n['poop'] != 1 else ''}", "piles up after 2 quiet days", A["waste"]),
+        ("E", "FEED", "any contribution", "commit, pull request, issue, review", A["btn_r"]),
+    ]
+    ys = [112 + k * 92 for k in range(5)]
+    call = [_callout(T, *c[:4], c[4], 300, y, "left") for c, y in zip(left, ys)]
+    call += [_callout(T, *c[:4], c[4], 700, y, "right") for c, y in zip(right, ys)]
+
+    bot, hw = A["bot"], A["hw"]
+    marks = [f'<line x1="{cx}" y1="{top - 40}" x2="{cx}" y2="{bot + 14}" stroke="{T["rule"]}" stroke-dasharray="14 4 2 4"/>',
+             f'<line x1="{cx - hw}" y1="{bot + 22}" x2="{cx + hw}" y2="{bot + 22}" stroke="{T["rule"]}"/>',
+             f'<rect x="{cx - hw}" y="{bot + 16}" width="1" height="12" fill="{T["rule"]}"/><rect x="{cx + hw}" y="{bot + 16}" width="1" height="12" fill="{T["rule"]}"/>',
+             f'<rect x="{cx - 40}" y="{bot + 15}" width="80" height="14" fill="{T["bg"]}"/>',
+             P.bitmap_text("SCALE 1:1", T["dim"], 1.5, cx, bot + 17, "middle")]
     defs = (f'<pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="3" fill="#fff" opacity=".55"/>'
             f'<circle cx="19" cy="19" r="3" fill="#fff" opacity=".55"/></pattern>'
             f'<pattern id="lcdgrid" width="{PS}" height="{PS}" patternUnits="userSpaceOnUse"><rect width="{PS}" height="1" fill="#000" opacity=".05"/>'
             f'<rect width="1" height="{PS}" fill="#000" opacity=".05"/></pattern>')
-    content = _ladder(s, T, 40) + _device(s, n, 410) + _log(s, n, T, 620)
-    return pane(1000, 500, theme, [("1", "agent", False), ("2", "embi", True), ("3", "nightshift", False)], content, defs)
+    return sheet(W, H, theme, 2, "specimen: embi", s["sync"], "".join(marks) + dev + "".join(call), defs)
