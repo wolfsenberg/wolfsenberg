@@ -1,0 +1,43 @@
+name: Feed the phoenix (card · pet · trophies)
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # every 6h so the phoenix's mood keeps up with your day
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/profile.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Render SVGs
+        run: python scripts/build_profile.py
+        env:
+          # Optional: add a classic PAT (read:user) as PROFILE_TOKEN to include private contributions.
+          GH_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_USER: ${{ github.repository_owner }}
+
+      - name: Commit
+        run: |
+          git config user.name "phoenix-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git diff --cached --quiet || (git commit -m "chore: feed the phoenix 🔥" && git push)
