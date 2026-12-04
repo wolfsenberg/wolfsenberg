@@ -1,4 +1,4 @@
-"""Sheet 3: flight log. Mission elapsed time, the mission profile through embi's stages, and the culture plate."""
+"""Sheet 04: flight log. Mission elapsed time, the mission profile through embi's stages, and the culture plate."""
 from __future__ import annotations
 
 import datetime as dt
@@ -8,7 +8,7 @@ from .data import STAGES
 from .frame import THEMES, sheet
 
 W, H = 1000, 590
-GLOW = ["#ffcf7a", "#ffb547", "#ff8a2a", "#ff5f1f"]  # dim to hot, like something alive in the well
+GLOW = {"dark": ["#4d4d4d", "#858585", "#c2c2c2", "#ffffff"], "light": ["#bdbdbd", "#858585", "#4a4a4a", "#000000"]}
 
 
 def _f(sparks: int) -> float:
@@ -21,7 +21,7 @@ def _f(sparks: int) -> float:
 
 
 def _pt(f: float) -> tuple[float, float]:
-    return 80 + 820 * f, 330 - 150 * (1 - (1 - f) ** 2.2)
+    return 80 + 820 * f, 330 - 128 * (1 - (1 - f) ** 2.2)
 
 
 def _met(s, T) -> str:
@@ -34,14 +34,17 @@ def _met(s, T) -> str:
            P.bitmap_text("DAYS        HRS     MIN", T["dim"], 1.5, 34, 134)]
     facts = [("launch", f"{s['launch'].strftime('%d %b %Y')}, account created"),
              ("phase", f"{s['stage_name']}, {s['stage'] + 1} of 5"),
+             ("range", f"{11.9 * _f(s['sparks']):.1f} of 11.9 ly, sol to tau ceti"),
              ("next", f"{STAGES[s['stage'] + 1][0]} at {nxt} sparks, {nxt - s['sparks']} to go" if nxt else "final phase reached")]
     for k, (a, b) in enumerate(facts):
-        out.append(f'<text x="440" y="{88 + k*22}" font-size="13" fill="{T["dim"]}" xml:space="preserve">{a:<8}<tspan fill="{T["fg"]}">{b}</tspan></text>')
+        out.append(f'<text x="440" y="{84 + k*20}" font-size="13" fill="{T["dim"]}" xml:space="preserve">{a:<8}<tspan fill="{T["fg"]}">{b}</tspan></text>')
     return "".join(out)
 
 
 def _profile(s, T) -> str:
-    out = [P.bitmap_text("MISSION PROFILE", T["dim"], 1.5, 32, 166),
+    out = [P.bitmap_text("MISSION PROFILE  SOL TO TAU CETI, 11.9 LY", T["dim"], 1.5, 32, 166),
+           P.bitmap_text("SOL", T["dim"], 1.5, 40, 316),
+           P.bitmap_text("TAU CETI", T["dim"], 1.5, _pt(1)[0], 140, "middle"),
            f'<line x1="40" y1="330" x2="960" y2="330" stroke="{T["rule"]}"/>']
     cur = _f(s["sparks"])
     n = 80
@@ -68,12 +71,13 @@ def _profile(s, T) -> str:
                    f'<animate attributeName="r" values="6;14" dur="1.6s" repeatCount="indefinite"/>'
                    f'<animate attributeName="opacity" values="1;0" dur="1.6s" repeatCount="indefinite"/></circle>'
                    f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{T["orange"]}" shape-rendering="geometricPrecision"/>')
-        out.append(P.bitmap_text("YOU ARE HERE", T["orange"], 1.5, x + 12, y + 10))
-        out.append(f'<text x="{x + 12:.0f}" y="{y + 36:.0f}" font-size="11" fill="{T["dim"]}">{s["sparks"]} sparks</text>')
+        lx, anc = (x, "middle") if x > 700 else (x + 12, "start")
+        out.append(P.bitmap_text("YOU ARE HERE", T["orange"], 1.5, lx, y + 16, anc))
+        out.append(f'<text x="{lx:.0f}" y="{y + 42:.0f}" font-size="11" fill="{T["dim"]}" text-anchor="{anc}">{s["sparks"]} sparks</text>')
     return "".join(out)
 
 
-def _plate(s, T) -> str:
+def _plate(s, T, glow) -> str:
     x0, y0, dx, dy = 92, 420, 16.4, 15
     out = [P.bitmap_text("CULTURE PLATE  52 X 7", T["dim"], 1.5, 32, 390),
            f'<rect x="{x0 - 30}" y="{y0 - 16}" width="{52 * dx + 44:.0f}" height="{7 * dy + 18}" rx="14" fill="{T["panel"]}" stroke="{T["rule"]}" shape-rendering="geometricPrecision"/>']
@@ -99,9 +103,9 @@ def _plate(s, T) -> str:
                 wells.append(f'<circle cx="{cx:.1f}" cy="{cy}" r="5" fill="{T["bg"]}" stroke="{T["faint"]}"/>')
                 continue
             lv = sum(v > t for t in q)
-            c = GLOW[lv]
-            wells.append(f'<circle cx="{cx:.1f}" cy="{cy}" r="8" fill="{c}" opacity="{.12 + lv*.06:.2f}"/>'
-                         f'<circle cx="{cx:.1f}" cy="{cy}" r="5" fill="url(#well{lv})"/>')
+            c = glow[lv]
+            wells.append(f'<circle cx="{cx:.1f}" cy="{cy}" r="8" fill="{c}" opacity="{.08 + lv*.05:.2f}"/>'
+                         f'<circle cx="{cx:.1f}" cy="{cy}" r="5" fill="{c}"/>')
             if k == 51 and (d == 6 or col[d + 1] is None):  # today pulses
                 wells.append(f'<circle cx="{cx:.1f}" cy="{cy}" r="5" fill="none" stroke="{c}"><animate attributeName="r" values="5;11" dur="1.4s" repeatCount="indefinite"/>'
                              f'<animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/></circle>')
@@ -115,6 +119,4 @@ def _plate(s, T) -> str:
 
 def render(s: dict, theme: str) -> str:
     T = THEMES[theme]
-    defs = "".join(f'<radialGradient id="well{k}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff4d6"/>'
-                   f'<stop offset=".45" stop-color="{c}"/><stop offset="1" stop-color="{GLOW[min(3, k + 1)]}"/></radialGradient>' for k, c in enumerate(GLOW))
-    return sheet(W, H, theme, 3, "flight log", s["sync"], _met(s, T) + _profile(s, T) + _plate(s, T), defs)
+    return sheet(W, H, theme, 4, "flight log", s["sync"], _met(s, T) + _profile(s, T) + _plate(s, T, GLOW[theme]))

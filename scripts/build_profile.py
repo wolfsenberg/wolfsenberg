@@ -18,9 +18,20 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from readme import buttons, card, data, flightlog, manifest, patches, tama  # noqa: E402
+import re  # noqa: E402
+
+from readme import buttons, card, data, flightlog, manifest, patches, tama, work  # noqa: E402
+from readme.frame import gray  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def mono(svg: str) -> str:
+    """Last line of defence for the black-and-white rule: any colour left in a sprite or palette becomes its grey."""
+    def sub(m):
+        h = m.group(1)
+        return gray("#" + (h if len(h) == 6 else "".join(c * 2 for c in h)))
+    return re.sub(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?=[\"'; )])", sub, svg)
 
 
 def main():
@@ -65,13 +76,15 @@ def main():
 
     out = {}
     for theme in ("dark", "light"):
-        out[f"01-flight-computer-{theme}.svg"] = card.render(s, avatar, theme)
-        out[f"02-specimen-{theme}.svg"] = tama.render(s, theme)
-        out[f"03-flight-log-{theme}.svg"] = flightlog.render(s, theme)
-        out[f"04-patches-{theme}.svg"] = patches.render(s, theme)
-        out[f"05-manifest-{theme}.svg"] = manifest.render(s, theme)
-    for key, spec in buttons.BUTTONS.items():
-        out[f"btn-{key}.svg"] = buttons.render(*spec)
+        out[f"01-crew-file-{theme}.svg"] = card.render(s, avatar, theme)
+        out[f"02-tech-stack-{theme}.svg"] = manifest.render(s, theme)
+        out[f"03-selected-work-{theme}.svg"] = work.render(s, theme)
+        out[f"04-flight-log-{theme}.svg"] = flightlog.render(s, theme)
+        out[f"05-specimen-{theme}.svg"] = tama.render(s, theme)
+        out[f"06-patches-{theme}.svg"] = patches.render(s, theme)
+    for key, label in buttons.BUTTONS.items():
+        out[f"btn-{key}.svg"] = buttons.render(label)
+    out = {k: mono(v) for k, v in out.items()}
     os.makedirs(a.out, exist_ok=True)
     for old in os.listdir(a.out):  # drop assets from earlier layouts
         if old.endswith(".svg") and old not in out:

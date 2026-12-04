@@ -1,4 +1,4 @@
-"""Sheet 5: payload manifest (skills) and mission objectives (current focus)."""
+"""Sheet 02: tech stack as a payload manifest, with mission objectives (current focus)."""
 from __future__ import annotations
 
 import textwrap
@@ -42,7 +42,7 @@ def render(s: dict, theme: str) -> str:
         lines = textwrap.wrap(items, 45)
         h = 14 + 18 * len(lines)
         out.append(f'<rect x="{x0}" y="{y}" width="{xr - x0}" height="{h}" fill="none" stroke="{T["rule"]}"/>')
-        out.append(f'<text x="{x0 + 10}" y="{y + 21}" font-size="12.5" fill="{T["orange"]}">{pn}</text>')
+        out.append(f'<text x="{x0 + 10}" y="{y + 21}" font-size="12.5" fill="{T["dim"]}">{pn}</text>')
         out.append(f'<text x="{x1 + 10}" y="{y + 21}" font-size="12.5" fill="{T["fg"]}">{escape(cls)}</text>')
         for k, ln in enumerate(lines):
             out.append(f'<text x="{x2 + 10}" y="{y + 21 + k*18}" font-size="12.5" fill="{T["dim"] if k else T["fg"]}">{escape(ln)}</text>')
@@ -68,4 +68,4 @@ def render(s: dict, theme: str) -> str:
     out.append(f'<rect x="{x0}" y="{my - 22}" width="{1000 - 2*x0}" height="1" fill="{T["rule"]}"/>')
     out.append(P.bitmap_text("MISSION STATEMENT", T["dim"], 1.5, x0, my - 4))
     out.append(f'<text x="{x0 + 190}" y="{my + 6}" font-size="14" font-style="italic" fill="{T["fg"]}">{escape(MOTTO)}</text>')
-    return sheet(1000, my + 36, theme, 5, "payload manifest", s["sync"], "".join(out))
+    return sheet(1000, my + 36, theme, 2, "tech stack", s["sync"], "".join(out))

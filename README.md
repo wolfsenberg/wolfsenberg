@@ -1,13 +1,15 @@
 <p align="center">
   <a href="https://github.com/wolfsenberg">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="./assets/01-flight-computer-dark.svg" />
-      <img src="./assets/01-flight-computer-light.svg" width="100%" alt="Sheet 1, flight computer: an ASCII portrait of Geinel's profile picture beside an agent transcript with profile facts, live GitHub stats, recent activity and today's plan." />
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/01-crew-file-dark.svg" />
+      <img src="./assets/01-crew-file-light.svg" width="100%" alt="Crew file: Geinel Dungao, full-stack developer working across web apps and connected hardware. IT student at the Polytechnic University of the Philippines, web and IoT intern at Cornersteel Systems Corporation, technical project manager at AWS SBG PUP. Contact geineldungao012@gmail.com. Shown beside an ASCII portrait with live GitHub telemetry." />
     </picture>
   </a>
 </p>
 
 <p align="center">
+  <a href="mailto:geineldungao012@gmail.com"><img src="./assets/btn-contact.svg" height="40" alt="Email" /></a>
+  &nbsp;
   <a href="https://www.linkedin.com/in/geineldungao/"><img src="./assets/btn-linkedin.svg" height="40" alt="LinkedIn" /></a>
   &nbsp;
   <a href="https://wolfsenberg-portfolio.vercel.app/"><img src="./assets/btn-portfolio.svg" height="40" alt="Portfolio" /></a>
@@ -15,28 +17,43 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/02-specimen-dark.svg" />
-    <img src="./assets/02-specimen-light.svg" width="100%" alt="Sheet 2, specimen: embi, a pixel tamagotchi pet fed by GitHub contributions, drawn like a technical diagram with callouts for its clock, hunger, mood, age and streak." />
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/02-tech-stack-dark.svg" />
+    <img src="./assets/02-tech-stack-light.svg" width="100%" alt="Tech stack: TypeScript, JavaScript, PHP, Rust, Java, Python, C++; React, Next.js, Vue, Laravel, Node.js, Express, FastAPI, Flask, Tailwind; MySQL, MongoDB, Firebase, Supabase, TensorFlow; AWS, Google Cloud, Vercel, Docker; Arduino and MQTT; Photoshop, Premiere Pro, After Effects." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/03-flight-log-dark.svg" />
-    <img src="./assets/03-flight-log-light.svg" width="100%" alt="Sheet 3, flight log: mission elapsed time since the account was created, a mission profile through embi's five evolution stages, and a culture plate where each glowing well is a day with contributions." />
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/03-selected-work-dark.svg" />
+    <img src="./assets/03-selected-work-light.svg" width="100%" alt="Selected work: LINGAP, donation transparency; SurroundSense, an Arduino and Python LiDAR mapping prototype; SaloMed, healthcare savings and remittance." />
+  </picture>
+</p>
+
+<p align="center">
+  <b>LINGAP</b>&nbsp; <a href="https://github.com/wolfsenberg/LINGAP">source</a> · <a href="https://lingap-ledger.vercel.app/">demo</a> · <a href="https://youtu.be/MseHW-G-bkc">walkthrough</a>
+  &nbsp;&nbsp;/&nbsp;&nbsp;
+  <b>SURROUNDSENSE</b>&nbsp; <a href="https://github.com/wolfsenberg/SURROUNDSENSE">project</a> · <a href="https://github.com/wolfsenberg/SURROUNDSENSE-CODE-">code</a>
+  &nbsp;&nbsp;/&nbsp;&nbsp;
+  <b>SALOMED</b>&nbsp; <a href="https://github.com/wolfsenberg/SaloMed">source</a> · <a href="https://salomedhealthalkansya.vercel.app/">demo</a> · <a href="https://youtu.be/Ffhxy5X5uNo">walkthrough</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/04-flight-log-dark.svg" />
+    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a mission profile from Sol to Tau Ceti through embi's five stages, and a 52-week culture plate of daily contributions." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/04-patches-dark.svg" />
-    <img src="./assets/04-patches-light.svg" width="100%" alt="Sheet 4, mission patches: ten embroidered achievement patches earned from GitHub stats, with bronze, silver or gold thread for the tier." />
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Specimen chamber: embi, a pixel pet that grows with GitHub contributions, measured in centimetres beside an observation log." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/05-manifest-dark.svg" />
-    <img src="./assets/05-manifest-light.svg" width="100%" alt="Sheet 5, payload manifest: languages, web, data, cloud, IoT and creative tools, plus current mission objectives and the motto: being a generalist isn't a weakness, it's the reason I lead." />
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/06-patches-dark.svg" />
+    <img src="./assets/06-patches-light.svg" width="100%" alt="Mission patches: ten achievement patches earned from GitHub stats, with one to three inner rings for the tier." />
   </picture>
 </p>

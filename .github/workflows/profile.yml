@@ -1,4 +1,4 @@
-name: Rebuild profile (agent, embi, nightshift, inventory)
+name: Rebuild profile sheets
 
 on:
   schedule:

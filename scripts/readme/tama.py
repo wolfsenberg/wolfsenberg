@@ -1,4 +1,4 @@
-"""Sheet 2: the specimen chamber. embi lives in a lab chamber, grows with every spark, and is measured as it does."""
+"""Sheet 05: the specimen chamber. embi lives in a lab chamber, grows with every spark, and is measured as it does."""
 from __future__ import annotations
 
 import datetime as dt
@@ -158,9 +158,9 @@ def _chamber(s: dict, n: dict, T: dict) -> str:
 
     # height measurement: dashed line across the glass at the top of the specimen
     mt = floor - height
-    out.append(f'<line x1="{rx + 12}" y1="{mt:.0f}" x2="{x + w - 22}" y2="{mt:.0f}" stroke="{T["orange"]}" stroke-dasharray="4 4" opacity=".8"/>')
+    out.append(f'<line x1="{rx + 12}" y1="{mt:.0f}" x2="{x + w - 22}" y2="{mt:.0f}" stroke="#ffffff" stroke-dasharray="4 4" opacity=".8"/>')
     out.append(f'<rect x="{x + w - 118}" y="{mt - 20:.0f}" width="96" height="16" fill="#10131f" opacity=".8"/>')
-    out.append(P.bitmap_text(f"H {height / CM:.1f} CM", T["orange"], 1.5, x + w - 26, mt - 17, "end"))
+    out.append(P.bitmap_text(f"H {height / CM:.1f} CM", "#ffffff", 1.5, x + w - 26, mt - 17, "end"))
     if s["night"] and not n["ashes"]:
         out.append(f'<rect x="{x + 8}" y="{y + 8}" width="{w - 16}" height="{h - 16}" rx="12" fill="#05060c" opacity=".45" shape-rendering="geometricPrecision"/>')
     # glass glare
@@ -245,4 +245,4 @@ def render(s: dict, theme: str) -> str:
             '<pattern id="graph" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#141a31"/>'
             '<rect width="10" height="1" fill="#1d2542"/><rect width="1" height="10" fill="#1d2542"/></pattern>'
             '<radialGradient id="ember"><stop offset="0" stop-color="#ff8a2a" stop-opacity=".35"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient>')
-    return sheet(1000, 560, theme, 2, "specimen chamber", s["sync"], _chamber(s, n, T) + _log(s, n, T), defs)
+    return sheet(1000, 560, theme, 5, "specimen chamber", s["sync"], _chamber(s, n, T) + _log(s, n, T), defs)
