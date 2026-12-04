@@ -84,7 +84,6 @@ def main():
         out[f"03-selected-work-{theme}.svg"] = work.render(s, theme)
         out[f"04-flight-log-{theme}.svg"] = flightlog.render(s, theme)
         out[f"05-specimen-{theme}.svg"] = tama.render(s, theme)
-    out["embi-final-form.svg"] = tama.render_final()
     for key, label in buttons.BUTTONS.items():
         out[f"btn-{key}.svg"] = buttons.render(label)
     out = {k: mono(v) for k, v in out.items()}
@@ -95,7 +94,7 @@ def main():
     for name, svg in out.items():
         with open(os.path.join(a.out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(svg)
-    print(f"embi: {s['stage_name']}, idle {s['idle']}d, sparks {s['sparks']}, lv {s['level']}, {len(s['feed'])} feed lines")
+    print(f"kage: {s['stage_name']}, idle {s['idle']}d, sparks {s['sparks']}, lv {s['level']}, {len(s['feed'])} feed lines")
 
 
 if __name__ == "__main__":

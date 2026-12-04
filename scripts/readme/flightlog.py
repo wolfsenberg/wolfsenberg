@@ -1,15 +1,14 @@
-"""Sheet 04: flight log. Mission elapsed time, the mission profile through embi's five forms, and the culture plate."""
+"""Sheet 04: flight log. Mission elapsed time, a light-year scale from Sol to Tau Ceti with Kage's form gates, and the culture plate."""
 from __future__ import annotations
 
 import datetime as dt
-import re
 
 from . import fox as FX
 from . import pixel as P
 from .data import STAGES, EVOLUTION_DAYS, evolution_progress, stage_for
 from .frame import THEMES, sheet
 
-W, H = 1000, 710
+W, H = 1000, 632
 GLOW = {"dark": ["#4d4d4d", "#858585", "#c2c2c2", "#ffffff"], "light": ["#bdbdbd", "#858585", "#4a4a4a", "#000000"]}
 
 
@@ -35,36 +34,48 @@ def _met(s, T) -> str:
     return "".join(out)
 
 
+PROBE = ["..##.....", ".####....", "#########", ".####....", "..##....."]  # side view, nose right
+LY = 11.9
+
+
 def _profile(s, T) -> str:
-    out = [P.bitmap_text("ASCENSION PATH",T["fg"],1.5,32,182),
-           f'<text x="32" y="216" font-size="12" fill="{T["dim"]}">Lifetime contributions + active days. Both gates must be met. No yearly reset.</text>']
-    cur = _f(s["sparks"],s["active_days"])
-    out.append(f'<path d="M100,366 H900" fill="none" stroke="{T["rule"]}" stroke-dasharray="3 6"/>')
-    out.append(f'<path d="M100,366 H{100+800*cur:.1f}" fill="none" stroke="{T["fg"]}" stroke-width="2"/>')
-    for k,(name,need) in enumerate(STAGES):
-        x = 100+800*k/(len(STAGES)-1)
+    """A light-year scale from Sol to Tau Ceti. Form gates sit on it; the probe is where the contributions put it."""
+    x0, x1, ry = 80, 920, 330
+    px = lambda ly: x0 + (x1 - x0) * ly / LY
+    cur = _f(s["sparks"], s["active_days"]) * LY
+    out = [P.bitmap_text("TRAJECTORY", T["dim"], 1.5, 32, 182),
+           P.bitmap_text(f"{cur:.1f} OF {LY} LY", T["fg"], 1.5, 968, 182, "end")]
+    last = len(STAGES) - 1
+    for k, (name, need) in enumerate(STAGES):
+        gx = px(LY * k / last)
         reached = k <= s["stage"]
-        current = k == s["stage"]
-        w,h=FX.size(k)
-        sc=min(1.7,150/w,112/h)
-        pixels = FX.pixels(k,"front")
-        icon=P.rects(pixels,{c:c for c in set(pixels.values())},sc,x-w*sc/2,350-h*sc)
-        # Invert sprite ink on white paper; the sanctum itself remains a dark scene.
-        if T["bg"] == "#ffffff":
-            icon=re.sub(r'fill="#([0-9a-fA-F]{6})"',lambda m:'fill="#'+''.join(f'{255-int(m.group(1)[i:i+2],16):02x}' for i in (0,2,4))+'"',icon)
-        out.append(f'<g opacity="{1 if reached else .4}">{icon}</g>')
-        out.append(f'<rect x="{x-4}" y="362" width="8" height="8" fill="{T["fg"] if reached else T["bg"]}" stroke="{T["fg"]}"/>')
-        if current:
-            out.append(f'<rect x="{x-9}" y="357" width="18" height="18" fill="none" stroke="{T["fg"]}"/>')
-        out.append(P.bitmap_text(name,T["fg"] if reached else T["dim"],1.5,x,388,"middle"))
-        out.append(f'<text x="{x}" y="418" font-size="11" fill="{T["dim"]}" text-anchor="middle">{need:,} contributions</text>')
-        out.append(f'<text x="{x}" y="438" font-size="11" fill="{T["dim"]}" text-anchor="middle">{EVOLUTION_DAYS[k]:,} active days / {FX.TAILS[k]} {"tail" if k == 0 else "tails"}</text>')
+        ink = T["fg"] if reached else T["dim"]
+        out.append(f'<rect x="{gx:.0f}" y="244" width="1" height="{ry - 244}" fill="{T["dim"] if reached else T["rule"]}"/>')
+        anchor = "start" if k == 0 else "end" if k == last else "middle"
+        out.append(P.bitmap_text(name, ink, 1.5, gx, 206, anchor))
+        gate = "launch" if k == 0 else f"{need:,} + {EVOLUTION_DAYS[k]} days"
+        out.append(f'<text x="{gx:.0f}" y="236" font-size="11" fill="{T["dim"]}" text-anchor="{anchor}">{gate}</text>')
+    out.append(f'<rect x="{x0}" y="{ry}" width="{x1 - x0}" height="1" fill="{T["rule"]}"/>')
+    out.append(f'<rect x="{x0}" y="{ry - 1}" width="{px(cur) - x0:.1f}" height="3" fill="{T["fg"]}"/>')
+    for q in range(int(LY * 4) + 1):
+        ly = q / 4
+        major = q % 4 == 0
+        out.append(f'<rect x="{px(ly):.1f}" y="{ry + 3}" width="1" height="{9 if major else 4}" fill="{T["dim"] if major else T["rule"]}"/>')
+        if major:
+            out.append(f'<text x="{px(ly):.1f}" y="{ry + 28}" font-size="11" fill="{T["dim"]}" text-anchor="middle">{int(ly)}</text>')
+    out.append(P.bitmap_text("SOL", T["dim"], 1.5, x0, ry + 40))
+    out.append(P.bitmap_text("TAU CETI, 11.9", T["dim"], 1.5, x1, ry + 40, "end"))
+    out.append(P.bitmap_text("LIGHT YEARS", T["mute"], 1, (x0 + x1) / 2, ry + 42, "middle"))
+    sx = px(cur)
+    out.append(P.sprite(PROBE, T["fg"], 2, sx - 16, ry - 22))
+    for j in range(4):
+        out.append(f'<rect x="{sx - 22 - j * 7:.0f}" y="{ry - 18}" width="3" height="2" fill="{T["fg"]}" opacity="{.6 - j * .14:.2f}"/>')
     return "".join(out)
 
 
 def _plate(s, T, glow) -> str:
-    x0, y0, dx, dy = 92, 530, 16.4, 15
-    out = [P.bitmap_text("CULTURE PLATE  52 X 7", T["dim"], 1.5, 32, 498),
+    x0, y0, dx, dy = 92, 452, 16.4, 15
+    out = [P.bitmap_text("CULTURE PLATE  52 X 7", T["dim"], 1.5, 32, 420),
            f'<rect x="{x0 - 30}" y="{y0 - 16}" width="{52 * dx + 44:.0f}" height="{7 * dy + 18}" rx="14" fill="{T["panel"]}" stroke="{T["rule"]}" shape-rendering="geometricPrecision"/>']
     for d, lab in enumerate("SMTWTFS"):
         out.append(P.bitmap_text(lab, T["dim"], 1.5, x0 - 22, y0 + d * dy - 5))

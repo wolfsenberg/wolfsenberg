@@ -24,6 +24,19 @@ def stage_for(sparks: int, active_days: int) -> int:
                if sparks >= need and active_days >= EVOLUTION_DAYS[k])
 
 
+def form_dates(days: dict, created: str) -> list:
+    """The day each form's two gates were first both met, or None while it is still ahead."""
+    out = [dt.date.fromisoformat(created)] + [None] * (len(STAGES) - 1)
+    total = active = 0
+    for d in sorted(days):
+        total += days[d]
+        active += days[d] > 0
+        for k in range(1, len(STAGES)):
+            if out[k] is None and total >= STAGES[k][1] and active >= EVOLUTION_DAYS[k]:
+                out[k] = dt.date.fromisoformat(d)
+    return out
+
+
 def evolution_progress(sparks: int, active_days: int) -> float:
     """0..1 within the current form; the slower of the two gates controls growth."""
     stage = stage_for(sparks, active_days)
@@ -267,6 +280,7 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
         met=(now - dt.datetime.fromisoformat(data["created_at"].replace("Z", "+00:00"))),
         launch=dt.date.fromisoformat(data["created_at"][:10]), night=local.hour >= 22 or local.hour < 6, today=today,
         today_count=vals[-1], sparks=sparks, year_sparks=sum(year), active_days=active_days,
+        form_dates=form_dates(days, data["created_at"][:10]),
         streak=streak, best_streak=best, idle=idle, active7=active7,
         stage=stage, stage_name=STAGES[stage][0],
         next_need=STAGES[stage + 1][1] if stage + 1 < len(STAGES) else None,

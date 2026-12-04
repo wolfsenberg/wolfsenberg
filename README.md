@@ -40,34 +40,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/04-flight-log-dark.svg" />
-    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: account age, the five forms of embi from Wisp to Eclipse Deity, lifetime contribution and active-day requirements, and a 52-week activity map." />
+    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a light-year scale from Sol to Tau Ceti with the five form gates and the probe's position, and a 52-week map of daily contributions." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
-    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: embi evolves from a cute one-tailed Wisp into a horned, haloed, nine-tailed Eclipse Deity. Animated tails, breathing, blinks and four viewing angles inside an evolving moonlit shrine. A still pose is used for reduced motion." />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: Kage, an original pixel kitsune, evolves from a cute one-tailed Wisp into a horned, haloed, nine-tailed Eclipse Deity. Animated tails, breathing, blinks and four viewing angles inside an evolving moonlit shrine. Beside it, a ledger with the date each form was earned and what the next one needs." />
   </picture>
 </p>
-
-<details>
-<summary>How embi evolves: from a fox spirit to an eclipse deity</summary>
-
-Both requirements must be met. An active day has at least one GitHub contribution. The full climb, from Wisp to Eclipse Deity, takes about one year of steady work. Earned forms never expire; hunger only changes its mood.
-
-| Form | Tails | Lifetime contributions | Active days |
-| --- | ---: | ---: | ---: |
-| Wisp | 1 | 0 | 0 |
-| Spirit | 3 | 250 | 30 |
-| Guardian | 5 | 600 | 75 |
-| Omen | 7 | 1,100 | 130 |
-| Eclipse Deity | 9 | 1,800 | 225 |
-
-**Final-form appearance preview** — this does not change the live specimen above.
-
-<p align="center">
-  <img src="./assets/embi-final-form.svg" width="436" alt="Appearance preview of the final form: an animated nine-tailed Eclipse Deity with a dark coat, glowing eyes, swept horns, a broken halo and flame-tipped tails. This preview is separate from the live specimen." />
-</p>
-
-</details>

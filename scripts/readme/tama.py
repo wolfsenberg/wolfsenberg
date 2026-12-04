@@ -1,4 +1,4 @@
-"""Sheet 05: the sanctum. embi, an original pixel kitsune, climbs from wisp to eclipse deity and turns around in its chamber."""
+"""Sheet 05: the sanctum. Kage, an original pixel kitsune, climbs from wisp to eclipse deity and turns around in its chamber."""
 from __future__ import annotations
 
 import datetime as dt
@@ -12,20 +12,21 @@ from . import pixel as P
 from .data import STAGES, EVOLUTION_DAYS, stage_for, evolution_progress
 from .frame import THEMES, sheet
 
+NAME = "KAGE"  # shadow, in Japanese
 FLAME = [".#.", "##.", "###", "###", ".#."]
 SLOT = .5
 CYCLE = ["front"] * 12 + ["right"] * 5 + ["back"] * 4 + ["left"] * 5 + ["front"] * 6
 BLINKS = {5, 28}
 
 MOTION = """<style>
-@keyframes embi-breathe {0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-@keyframes embi-orbit {to{transform:rotate(360deg)}}
-@keyframes embi-drift {0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(-12px);opacity:.85}}
-@keyframes embi-shimmer {0%,100%{opacity:.2}50%{opacity:.7}}
-.breathe {animation:embi-breathe 4s cubic-bezier(.77,0,.175,1) infinite}
-.orbit {animation:embi-orbit 90s linear infinite;transform-origin:254px 316px}
-.drift {animation:embi-drift 6s cubic-bezier(.77,0,.175,1) infinite}
-.shimmer {animation:embi-shimmer 7s cubic-bezier(.77,0,.175,1) infinite}
+@keyframes kage-breathe {0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes kage-orbit {to{transform:rotate(360deg)}}
+@keyframes kage-drift {0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(-12px);opacity:.85}}
+@keyframes kage-shimmer {0%,100%{opacity:.2}50%{opacity:.7}}
+.breathe {animation:kage-breathe 4s cubic-bezier(.77,0,.175,1) infinite}
+.orbit {animation:kage-orbit 90s linear infinite;transform-origin:254px 316px}
+.drift {animation:kage-drift 6s cubic-bezier(.77,0,.175,1) infinite}
+.shimmer {animation:kage-shimmer 7s cubic-bezier(.77,0,.175,1) infinite}
 @media(prefers-reduced-motion:reduce){
  .breathe,.orbit,.drift,.shimmer{animation:none!important}
  .fox-pose{animation:none!important;opacity:0!important}
@@ -73,7 +74,7 @@ def _fox(s, n, cx, floor):
         keys = [(view, view == "front" and i in BLINKS, (0, 3, 0, -3)[i % 4]) for i, view in enumerate(CYCLE)]
     out, styles = [], []
     for j, key in enumerate(dict.fromkeys(keys)):
-        name = f"embi-{st}-pose-{j}"
+        name = f"kage-{st}-pose-{j}"
         stops = [(i * 100 / len(keys), k == key) for i, k in enumerate(keys)] + [(100, keys[0] == key)]
         styles.append("@keyframes " + name + "{" + "".join(f"{pct:.4f}%{{opacity:{int(on)}}}" for pct, on in stops) + "}")
         rest = " rest" if key == keys[0] else ""
@@ -144,7 +145,7 @@ def _chamber(s: dict, n: dict, T: dict) -> str:
     out.append('</g>')
     tails = FX.TAILS[s["stage"]]
     out.append(P.bitmap_text("SPECIMEN 01", "#8a8a8a", 1.5, x+20, y+20))
-    out.append(P.bitmap_text("EMBI", "#fff", 3, x+20, y+36))
+    out.append(P.bitmap_text(NAME, "#fff", 3, x+20, y+36))
     out.append(P.bitmap_text(f"TAILS {tails}/9", "#aaa", 1.5, x+w-20, y+20, "end"))
     for k in range(9):
         out.append(f'<rect x="{x+w-20-(9-k)*9+3}" y="{y+38}" width="5" height="16" fill="{"#fff" if k<tails else "#262626"}"/>')
@@ -174,39 +175,28 @@ def _log(s: dict, n: dict, T: dict) -> str:
         out.append(_bar(x0+106,yy,frac,T,20))
         out.append(f'<text x="{x0+298}" y="{yy+11}" font-size="12" fill="{T["fg"]}">{val}</text>')
     out.append(f'<text x="{x0}" y="232" font-size="12" fill="{T["dim"]}">Hunger {n["hunger"]}/4   Mood {n["happy"]}/4   Growth {evolution_progress(s["sparks"],s["active_days"]):.0%}</text>')
-    out.append(f'<text x="{x0}" y="253" font-size="12" fill="{T["fg"]}">Both growth gates are required. Forms never expire.</text>')
 
-    # tails at the end of each of the last 52 weeks
+    # ledger: every form, with the day it was earned or what it still needs
+    ly = 290
+    out.append(P.bitmap_text("LEDGER", T["dim"], 1.5, x0, ly - 16))
+    out.append(f'<rect x="{x0}" y="{ly - 4}" width="452" height="1" fill="{T["rule"]}"/>')
+    roman = ["I", "III", "V", "VII", "IX"]
+    for k, (name, need) in enumerate(STAGES):
+        yy = ly + 18 + k * 24
+        got = s["form_dates"][k]
+        ink = T["fg"] if got else T["dim"]
+        weight = 700 if k == s["stage"] else 400
+        out.append(f'<text x="{x0}" y="{yy}" font-size="12.5" fill="{ink}" font-weight="{weight}" xml:space="preserve">{roman[k]:<5}{name.title()}</text>')
+        if got:
+            right = got.strftime("%d %b %Y").upper()
+        elif k == s["stage"] + 1:
+            right = f"{s['sparks']:,}/{need:,}   {s['active_days']}/{EVOLUTION_DAYS[k]} days"
+        else:
+            right = f"{need:,} + {EVOLUTION_DAYS[k]} days"
+        out.append(f'<text x="{x0 + 452}" y="{yy}" font-size="12" fill="{ink}" text-anchor="end">{right}</text>')
+        out.append(f'<rect x="{x0}" y="{yy + 8}" width="452" height="1" fill="{T["faint"]}"/>')
     days = s["data"]["days"]
     today = s["today"]
-    ordered = sorted(days)
-    contributions, activity = [0], [0]
-    for d in ordered:
-        contributions.append(contributions[-1]+days[d])
-        activity.append(activity[-1]+int(days[d]>0))
-    series = []
-    for k in range(52):
-        end = today - dt.timedelta(days=(51-k)*7)
-        i = bisect.bisect_right(ordered,end.isoformat())
-        series.append(FX.TAILS[stage_for(contributions[i],activity[i])])
-    gx, gy, gw, gh = x0, 294, 452, 140
-    out.append(P.bitmap_text("TAILS, LAST 52 WEEKS", T["dim"], 1.5, gx, gy - 16))
-    out.append(f'<rect x="{gx}" y="{gy}" width="{gw}" height="{gh}" fill="{T["panel"]}" stroke="{T["rule"]}"/>')
-    yv = lambda t: gy + gh - 10 - (t - 1) / 8 * (gh - 24)
-    for t in (1, 3, 5, 7, 9):
-        out.append(f'<line x1="{gx}" y1="{yv(t):.0f}" x2="{gx + gw}" y2="{yv(t):.0f}" stroke="{T["faint"]}" stroke-dasharray="2 4"/>')
-        out.append(P.bitmap_text(str(t), T["dim"], 1, gx + gw - 8, yv(t) - 9, "end"))
-    pts = []
-    for k, t in enumerate(series):
-        px = gx + 6 + k * (gw - 24) / 51
-        if pts:
-            pts.append(f"{px:.1f},{pts[-1].split(',')[1]}")
-        pts.append(f"{px:.1f},{yv(t):.1f}")
-    out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{T["fg"]}" stroke-width="2"/>')
-    lx, ly = gx + gw - 18, yv(series[-1])
-    out.append(f'<rect x="{lx - 3:.0f}" y="{ly - 3:.0f}" width="7" height="7" fill="{T["fg"]}"/>')
-    out.append(f'<text x="{gx}" y="{gy + gh + 16}" font-size="11" fill="{T["dim"]}">52 weeks ago</text>'
-               f'<text x="{gx + gw}" y="{gy + gh + 16}" font-size="11" fill="{T["dim"]}" text-anchor="end">now, {series[-1]} tails</text>')
 
     out.append(P.bitmap_text("NOTES", T["dim"], 1.5, x0, 480))
     for k in range(5):
@@ -227,21 +217,7 @@ def _defs() -> str:
             '<clipPath id="sanctum-clip"><rect x="43" y="138" width="422" height="400"/></clipPath>')
 
 
-def render_final() -> str:
-    """Appearance only. No fictional earned stats or changes to the live specimen."""
-    s, n = {"stage": len(STAGES)-1, "night": False}, {"dormant": False}
-    heading = P.bitmap_text("FINAL FORM / PREVIEW", "#ffffff", 2, 36, 28)
-    return ('<svg xmlns="http://www.w3.org/2000/svg" width="508" height="642" viewBox="0 0 508 642" '
-            'font-family="Consolas,monospace"><title>Embi: Eclipse Deity appearance preview</title>'
-            f'<defs>{_defs()}</defs><rect width="508" height="642" fill="#000000"/>'
-            f'<g shape-rendering="crispEdges">{heading}{_chamber(s,n,THEMES["dark"])}</g>'
-            f'<text x="36" y="618" font-size="11" fill="#a3a3a3">Unlock: {STAGES[-1][1]:,} contributions + {EVOLUTION_DAYS[-1]:,} active days.</text></svg>')
-
-
 def render(s: dict, theme: str) -> str:
     T = THEMES[theme]
     n = needs(s)
-    footer = (f'Next: {STAGES[s["stage"]+1][0]} at {s["next_need"]:,} lifetime contributions + {s["next_days"]:,} active days.'
-              if s["next_need"] else 'Eclipse deity awakened. All nine tails. The seal is complete.')
-    return sheet(1000, 652, theme, 5, "sanctum", s["sync"], _chamber(s,n,T)+_log(s,n,T)+
-                 f'<text x="36" y="629" font-size="12" fill="{T["dim"]}">{escape(footer)}</text>',_defs())
+    return sheet(1000, 612, theme, 5, "sanctum", s["sync"], _chamber(s,n,T)+_log(s,n,T),_defs())

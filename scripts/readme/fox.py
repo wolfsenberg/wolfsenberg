@@ -1,4 +1,4 @@
-"""embi: a soft fox spirit that grows into a nine-tailed eclipse deity.
+"""Kage: a soft fox spirit that grows into a nine-tailed eclipse deity.
 
 Built from shapes, shaded from the top left and outlined like hand-made pixel art. Four views (front, right, back, left)
 so the chamber can turn it around. frame(stage, view, blink=False, sway=0) -> {(x, y): "#rrggbb"}, feet on the last row.
