@@ -78,6 +78,10 @@ Q_REPOS = """query($login:String!,$cursor:String){user(login:$login){
     pageInfo{hasNextPage endCursor}
     nodes{isPrivate stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}
   }}}"""
+Q_PUSHED = """query($login:String!){user(login:$login){
+  repositories(ownerAffiliations:OWNER,first:12,orderBy:{field:PUSHED_AT,direction:DESC}){
+    nodes{nameWithOwner isPrivate pushedAt}
+  }}}"""
 Q_YEAR = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){
   contributionsCollection(from:$from,to:$to){
     totalCommitContributions totalPullRequestContributions totalIssueContributions
@@ -113,6 +117,14 @@ def fetch(token: str, login: str, featured: list[str] | None = None) -> dict:
                 days[d["date"]] = max(days.get(d["date"], 0), d["contributionCount"])
         start = end
 
+    pushes = []
+    try:  # last push per repository, live; private ones are listed without their names
+        for r in gql(token, Q_PUSHED, {"login": login})["user"]["repositories"]["nodes"]:
+            if r["pushedAt"] and r["nameWithOwner"].lower() != f"{login}/{login}".lower():
+                pushes.append(dict(repo=None if r["isPrivate"] else r["nameWithOwner"], at=r["pushedAt"]))
+    except Exception as ex:
+        print("pushes unavailable:", ex)
+
     langs: dict[str, dict] = {}
     for r in repos:
         for e in r["languages"]["edges"]:
@@ -145,7 +157,7 @@ def fetch(token: str, login: str, featured: list[str] | None = None) -> dict:
         "login": login, "fetched_at": now.isoformat(), "created_at": u["createdAt"], "avatar_url": u["avatarUrl"],
         "followers": u["followers"]["totalCount"], "contributed_to": u["repositoriesContributedTo"]["totalCount"],
         "repos": len(repos), "private_repos": sum(1 for r in repos if r.get("isPrivate")), "stars": sum(r["stargazerCount"] for r in repos),
-        "languages": langs, "totals": totals, "days": dict(sorted(days.items())), "events": events,
+        "languages": langs, "totals": totals, "days": dict(sorted(days.items())), "events": events, "pushes": pushes,
     }
 
 
@@ -214,7 +226,31 @@ def describe(e: dict, n: int) -> str:
     return f"{t.replace('Event', '').lower()} in {repo}"
 
 
-def activity(events: list[dict], now: dt.datetime, limit: int = 5) -> list[tuple[str, str]]:
+def activity(events: list[dict], now: dt.datetime, limit: int = 5, pushes: list[dict] | None = None) -> list[tuple[str, str]]:
+    """Public events, plus each owned repository's last push so private work and API lag don't leave the feed stale."""
+    when = lambda at: dt.datetime.fromisoformat(at.replace("Z", "+00:00"))
+    events = [e for e in events if e["repo"].split("/")[0].lower() != e["repo"].split("/")[-1].lower()]  # not the profile repo itself
+    items = [(when(at), text) for at, text in _events(events, now)]
+    seen = {e["repo"] for e in events}
+    for p in pushes or []:
+        if p["repo"] in seen and p["repo"] is not None:
+            # the event feed may lag; refresh its newest line for this repo instead of duplicating it
+            newest = max((when(e["at"]) for e in events if e["repo"] == p["repo"]), default=None)
+            if newest and when(p["at"]) <= newest + dt.timedelta(minutes=5):
+                continue
+        items.append((when(p["at"]), f"pushed to {p['repo']}" if p["repo"] else "pushed to a private repository"))
+    items.sort(key=lambda x: x[0], reverse=True)
+    out = []  # [time, text, how many in a row]
+    for t, text in items:
+        if out and out[-1][1] == text:
+            out[-1][2] += 1
+            continue
+        out.append([t, text, 1])
+    private = lambda n: "pushed to a private repository" if n == 1 else f"pushed to {n} private repositories"
+    return [(ago(t, now), private(n) if text == private(1) else text) for t, text, n in out[:limit]]
+
+
+def _events(events: list[dict], now: dt.datetime) -> list[tuple[str, str]]:
     ev = sorted(events, key=lambda e: e["at"], reverse=True)
     out: list[list] = []
     for e in ev:
@@ -223,7 +259,7 @@ def activity(events: list[dict], now: dt.datetime, limit: int = 5) -> list[tuple
             out[-1][2] += 1
             continue
         out.append([key, e, 1])
-    return [(ago(dt.datetime.fromisoformat(e["at"].replace("Z", "+00:00")), now), describe(e, n)) for _, e, n in out[:limit]]
+    return [(e["at"], describe(e, n)) for _, e, n in out]
 
 
 def derive(data: dict, now: dt.datetime | None = None) -> dict:
@@ -293,7 +329,7 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
         weekend=sum(days[d] for d in dates[-365:] if dt.date.fromisoformat(d).weekday() >= 5),
         best_day=max(year) if year else 0, weeks=weeks, recent_pr=recent_pr,
         last_fed="today" if vals[-1] > 0 else (f"{idle} days ago" if idle < 999 else "never"),
-        feed=activity(data.get("events", []), now),
+        feed=activity(data.get("events", []), now, pushes=data.get("pushes")),
         private=bool(data.get("private_repos") or data["totals"].get("private")),
         latest_repo=(sorted(data.get("events", []), key=lambda e: e["at"])[-1]["repo"] if data.get("events") else None),
     )
