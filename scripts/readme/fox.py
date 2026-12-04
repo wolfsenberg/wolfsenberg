@@ -1,0 +1,267 @@
+"""embi, an original pixel kitsune. Gains tails as it grows: 1, 3, 5, 7, then 9.
+
+Built from shapes, shaded from the top left and outlined like hand-made pixel art. Four views (front, right, back, left)
+so the chamber can turn it around. frame(stage, view, blink=False, sway=0) -> {(x, y): "#rrggbb"}, feet on the last row.
+"""
+from __future__ import annotations
+
+import math
+from functools import lru_cache
+
+OUT, EDGE = "#060606", "#2a2a2a"
+FUR = {"hi": "#f2f2f2", "mid": "#cdcdcd", "dk": "#959595"}
+FAR = {"hi": "#9a9a9a", "mid": "#7e7e7e", "dk": "#646464"}
+WHITE = {"hi": "#ffffff", "mid": "#f4f4f4", "dk": "#dedede"}
+TAIL = {"hi": "#bdbdbd", "mid": "#969696", "dk": "#6e6e6e"}
+DARK = {"hi": "#4a4a4a", "mid": "#3a3a3a", "dk": "#2c2c2c"}
+EYE, GLINT, MARK = "#050505", "#ffffff", "#3a3a3a"
+
+TAILS = [1, 3, 5, 7, 9]
+SIZE = [.62, .74, .85, .93, 1.0]
+TAIL_LEN = [15, 19, 23, 26, 29]
+
+
+def _in_poly(x, y, pts):
+    inside, j = False, len(pts) - 1
+    for i in range(len(pts)):
+        (xi, yi), (xj, yj) = pts[i], pts[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _seg(px, py, x1, y1, x2, y2):
+    dx, dy = x2 - x1, y2 - y1
+    t = max(0, min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy or 1)))
+    qx, qy = x1 + t * dx, y1 + t * dy
+    d = math.hypot(px - qx, py - qy)
+    return d, ((px - qx) / (d or 1), (py - qy) / (d or 1))
+
+
+def _tone(nx, ny, r):
+    ld = -(nx * .6 + ny * .8)
+    if r > .45 and ld > .35:
+        return "hi"
+    if r > .5 and ld < -.3:
+        return "dk"
+    return "mid"
+
+
+class _Canvas:
+    def __init__(self):
+        self.layers = []  # (group, bbox, fn)
+
+    def _add(self, group, bbox, fn):
+        x0, y0, x1, y1 = bbox
+        self.layers.append((group, (math.floor(x0) - 1, math.floor(y0) - 1, math.ceil(x1) + 1, math.ceil(y1) + 1), fn))
+
+    def ellipse(self, group, cx, cy, rx, ry, pal=FUR, paint=None):
+        def f(x, y):
+            nx, ny = (x + .5 - cx) / rx, (y + .5 - cy) / ry
+            r2 = nx * nx + ny * ny
+            if r2 > 1:
+                return None
+            tone = _tone(nx, ny, math.sqrt(r2))
+            return (paint(x, y, tone) if paint else None) or pal[tone]
+        self._add(group, (cx - rx, cy - ry, cx + rx, cy + ry), f)
+
+    def capsule(self, group, x1, y1, x2, y2, r, pal=FUR, paint=None):
+        def f(x, y):
+            d, (nx, ny) = _seg(x + .5, y + .5, x1, y1, x2, y2)
+            if d > r:
+                return None
+            tone = _tone(nx, ny, d / r)
+            return (paint(x, y, tone) if paint else None) or pal[tone]
+        self._add(group, (min(x1, x2) - r, min(y1, y2) - r, max(x1, x2) + r, max(y1, y2) + r), f)
+
+    def poly(self, group, pts, colour):
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        self._add(group, (min(xs), min(ys), max(xs), max(ys)), lambda x, y: colour if _in_poly(x + .5, y + .5, pts) else None)
+
+    def dots(self, group, cells, colour):
+        cells = set(cells)
+        xs, ys = [c[0] for c in cells], [c[1] for c in cells]
+        self._add(group, (min(xs), min(ys), max(xs) + 1, max(ys) + 1), lambda x, y: colour if (x, y) in cells else None)
+
+    def draw(self, floor):
+        grid = {}
+        for li, (group, (x0, y0, x1, y1), fn) in enumerate(self.layers):
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    c = fn(x, y)
+                    if c:
+                        grid[(x, y)] = (li, group, c)
+        px = {k: v[2] for k, v in grid.items()}
+        for (x, y), (li, g, _) in grid.items():  # inner contour where a front part overlaps another part
+            if g == "face":
+                continue
+            for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                o = grid.get(nb)
+                if o and o[0] > li and o[1] != g and o[1] != "face":
+                    px[(x, y)] = EDGE
+                    break
+        for (x, y) in list(grid):  # outer contour
+            for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if nb not in grid and nb[1] <= floor:
+                    px[nb] = OUT
+        return px
+
+
+def _tail(cv, name, bx, by, ang, L, rmax, curl, pal=TAIL):
+    """A brush-shaped tail: thick in the middle, white at the tip, curling toward `curl`."""
+    a = math.radians(ang)
+    dx, dy = math.cos(a), -math.sin(a)
+    px_, py_ = -dy * curl, dx * curl
+    pts = []
+    n = 14
+    for i in range(n + 1):
+        t = i / n
+        pts.append((bx + dx * L * t + px_ * L * .42 * t * t, by + dy * L * t + py_ * L * .42 * t * t,
+                    rmax * math.sin(math.pi * (.12 + .82 * t)) ** .8, t))
+    for (x1, y1, r1, t1), (x2, y2, _, _) in zip(pts, pts[1:]):
+        cv.capsule(name, x1, y1, x2, y2, max(.8, r1), WHITE if t1 >= .8 else pal)
+
+
+def _fan(n, lo, hi, sway):
+    if n == 1:
+        return [(lo + hi) / 2 + sway]
+    return [lo + (hi - lo) * i / (n - 1) + (sway if i % 2 else -sway) for i in range(n)]
+
+
+def _side(k, blink, sway):
+    u, n = SIZE[k], TAILS[k]
+    cv = _Canvas()
+    floor, bx = 116, 70
+    L, rmax = TAIL_LEN[k] * u * (1.05 if n > 1 else 1), 3.8 * u + .4
+    hx, hy = bx + 13 * u, floor - 31 * u
+    # tails behind everything, the furthest back first
+    for i, a in sorted(enumerate(_fan(n, 98, 196, sway)), key=lambda p: -p[1]):
+        _tail(cv, f"tail{i}", bx - 6 * u, floor - 8 * u, a, L, rmax, 1)
+    # far legs and far ear
+    sock = lambda x, y, t: DARK[t] if y > floor - 5 * u else None
+    cv.capsule("far", bx + 9.5 * u, floor - 12 * u, bx + 10 * u, floor - 1, 1.8 * u, FAR, sock)
+    cv.poly("farear", [(hx - 4 * u, hy - 3.5 * u), (hx, hy - 4.5 * u), (hx - 3 * u, hy - 13 * u)], FAR["mid"])
+    # body
+    cv.ellipse("torso", bx, floor - 9 * u, 11 * u, 9 * u)
+    cv.ellipse("torso", bx + 9 * u, floor - 17 * u, 7 * u, 12 * u,
+               paint=lambda x, y, t: WHITE[t] if x + .5 > bx + 11 * u and y < floor - 9 * u else None)
+    cv.capsule("torso", bx + 10 * u, floor - 24 * u, hx, hy, 4.2 * u,
+               paint=lambda x, y, t: WHITE[t] if x + .5 > hx - 1 * u and y > hy + 1 * u else None)
+    cv.capsule("leg", bx + 12.5 * u, floor - 12 * u, bx + 13.5 * u, floor - 1, 2 * u, FUR, sock)
+    cv.ellipse("leg", bx + 15 * u, floor - .7, 3 * u, 1.3, DARK)
+    cv.ellipse("hind", bx + 3 * u, floor - .7, 4.2 * u, 1.4, DARK)
+    # head, cheek ruff, muzzle, ear
+    cv.poly("torso", [(hx - 3 * u, hy + 1 * u), (hx - 9 * u, hy + 6 * u), (hx - 1 * u, hy + 5.5 * u)], WHITE["mid"])
+    cv.ellipse("torso", hx, hy, 6.5 * u, 5.5 * u)
+    cv.ellipse("torso", hx + 6.2 * u, hy + 1.6 * u, 4.6 * u, 2.6 * u,
+               paint=lambda x, y, t: WHITE[t] if y + .5 > hy + 1.6 * u else None)
+    ear = [(hx - 4 * u, hy - 3 * u), (hx + 2.8 * u, hy - 4.8 * u), (hx - 1.6 * u, hy - 13.5 * u)]
+    cv.poly("ear", ear, FUR["hi"])
+    cv.poly("ear", [(hx - 2.2 * u, hy - 4.4 * u), (hx + 1 * u, hy - 5.2 * u), (hx - 1.4 * u, hy - 10.5 * u)], DARK["mid"])
+    # face
+    ex, ey = round(hx + 2.4 * u), round(hy - 1.2 * u)
+    if blink:
+        cv.dots("face", [(ex, ey + 1), (ex + 1, ey + 1), (ex + 2, ey)], EYE)
+    else:
+        cv.dots("face", [(ex + 1, ey), (ex + 2, ey), (ex, ey + 1), (ex + 1, ey + 1)], EYE)
+        cv.dots("face", [(ex + 1, ey)], GLINT)
+    cv.dots("face", [(round(hx + 10.4 * u), round(hy + .4 * u))], EYE)  # nose
+    cv.dots("face", [(round(hx - 1 * u), round(hy - 4 * u) + d) for d in range(2)] + [(round(hx), round(hy - 3 * u))], MARK)
+    return cv.draw(floor)
+
+
+def _front(k, blink, sway, back=False):
+    u, n = SIZE[k], TAILS[k]
+    cv = _Canvas()
+    floor, cx = 116, 70
+    L, rmax = TAIL_LEN[k] * u * 1.08, 3.8 * u + .4
+    hy = floor - 28.5 * u
+    angles = _fan(n, 18, 162, sway) if n > 1 else [128 + sway]
+
+    def tails():
+        order = sorted(enumerate(angles), key=lambda p: -abs(p[1] - 90))  # outermost first, centre on top
+        for i, a in order:
+            curl = 1 if a > 90 else -1
+            _tail(cv, f"tail{i}", cx, floor - 11 * u, a, L, rmax, curl)
+
+    if not back:
+        tails()
+    sock = lambda x, y, t: DARK[t] if y > floor - 5 * u else None
+    bib = (lambda x, y, t: WHITE[t] if ((x + .5 - cx) / (4.6 * u)) ** 2 + ((y + .5 - (floor - 18 * u)) / (8 * u)) ** 2 <= 1 else None)
+    cv.ellipse("torso", cx, floor - 9 * u, 10 * u, 9 * u, paint=None if back else bib)
+    cv.ellipse("torso", cx, floor - 17 * u, 7 * u, 10 * u, paint=None if back else bib)
+    for sx in (-1, 1):
+        cv.ellipse("hind", cx + sx * 7.5 * u, floor - .7, 3.4 * u, 1.4, DARK)
+    if not back:
+        for sx in (-1, 1):
+            cv.capsule(f"leg{sx}", cx + sx * 2.4 * u, floor - 9 * u, cx + sx * 2.5 * u, floor - 1, 1.8 * u, FUR, sock)
+            cv.ellipse(f"leg{sx}", cx + sx * 2.7 * u, floor - .7, 2.4 * u, 1.3, DARK)
+    # cheek ruff and head
+    for sx in (-1, 1):
+        cv.poly("torso", [(cx + sx * 5.5 * u, hy - 1 * u), (cx + sx * 11 * u, hy + 5 * u), (cx + sx * 3 * u, hy + 5.5 * u)],
+                FUR["mid"] if back else WHITE["mid"])
+    cv.ellipse("torso", cx, hy, 7.8 * u, 6.4 * u)
+    for sx in (-1, 1):
+        ear = [(cx + sx * 7.6 * u, hy - 1.5 * u), (cx + sx * 2.4 * u, hy - 5.4 * u), (cx + sx * 7.4 * u, hy - 12.5 * u)]
+        cv.poly(f"ear{sx}", ear, FUR["hi"] if not back else FUR["mid"])
+        if not back:
+            cv.poly(f"ear{sx}", [(cx + sx * 6.4 * u, hy - 3.6 * u), (cx + sx * 4 * u, hy - 5.2 * u), (cx + sx * 6.6 * u, hy - 10 * u)], DARK["mid"])
+        else:
+            cv.poly(f"ear{sx}", [(cx + sx * 7.5 * u, hy - 9 * u), (cx + sx * 6 * u, hy - 9.4 * u), (cx + sx * 7.4 * u, hy - 12.5 * u)], DARK["mid"])
+    if back:
+        tails()
+        return cv.draw(floor)
+    cv.ellipse("torso", cx, hy + 2.8 * u, 3.8 * u, 2.6 * u, WHITE)
+    c = round(cx)
+    ey = round(hy - .6 * u)
+    for sx in (-1, 1):
+        ex = round(cx + sx * 3.4 * u)
+        if blink:
+            cv.dots("face", [(ex - 1, ey + 1), (ex, ey + 1), (ex + 1, ey + 1)], EYE)
+        else:
+            row0 = [ex - 1, ex] if sx < 0 else [ex, ex + 1]
+            row1 = [ex, ex + 1] if sx < 0 else [ex - 1, ex]
+            cv.dots("face", [(x, ey) for x in row0] + [(x, ey + 1) for x in row1], EYE)
+            cv.dots("face", [(row0[0] if sx < 0 else row0[1], ey)], GLINT)
+    cv.dots("face", [(c - 1, round(hy + 2 * u)), (c, round(hy + 2 * u))], EYE)  # nose
+    mark_y = round(hy - 4.6 * u)
+    cv.dots("face", [(c - 1, mark_y + 1), (c, mark_y + 1), (c - 1, mark_y + 2), (c, mark_y + 2), (c, mark_y), (c - 1, mark_y + 3) if u > .8 else (c, mark_y + 2)], MARK)
+    return cv.draw(floor)
+
+
+def _crop(px):
+    xs, ys = [p[0] for p in px], [p[1] for p in px]
+    return px, (min(xs), min(ys), max(xs), max(ys))
+
+
+@lru_cache(maxsize=None)
+def frame(stage: int, view: str, blink: bool = False, sway: int = 0) -> tuple:
+    """Pixels plus their bounding box, in a shared coordinate space (x 70 is the centre line, y 116 the floor)."""
+    if view == "front":
+        px = _front(stage, blink, sway)
+    elif view == "back":
+        px = _front(stage, blink, sway, back=True)
+    else:
+        px = _side(stage, blink, sway)
+        if view == "left":
+            px = {(140 - x, y): c for (x, y), c in px.items()}
+    return _crop(px)
+
+
+def bounds(stage: int) -> tuple[int, int, int, int]:
+    """Union box over every view, so all frames share one anchor."""
+    boxes = [frame(stage, v)[1] for v in ("front", "back", "right", "left")]
+    return min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+
+
+def pixels(stage: int, view: str = "front", blink: bool = False, sway: int = 0) -> dict:
+    """Frame shifted so the union box starts at (0, 0)."""
+    x0, y0, _, _ = bounds(stage)
+    px, _ = frame(stage, view, blink, sway)
+    return {(x - x0, y - y0): c for (x, y), c in px.items()}
+
+
+def size(stage: int) -> tuple[int, int]:
+    x0, y0, x1, y1 = bounds(stage)
+    return x1 - x0 + 1, y1 - y0 + 1

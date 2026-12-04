@@ -40,14 +40,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/04-flight-log-dark.svg" />
-    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a mission profile from Sol to Tau Ceti through the five stages of embi, a pixel dragon, and a 52-week culture plate of daily contributions." />
+    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a mission profile from Sol to Tau Ceti through the five forms of embi, a nine-tailed fox, and a 52-week culture plate of daily contributions." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
-    <img src="./assets/05-specimen-light.svg" width="100%" alt="Specimen chamber: embi, an original pixel dragon that grows with GitHub contributions, measured in centimetres beside an observation log." />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: embi, an original pixel kitsune that gains tails as GitHub contributions grow, from one to nine. It turns front, right, back and left while foxfire drifts around it, beside an observation log." />
   </picture>
 </p>
 

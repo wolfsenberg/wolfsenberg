@@ -11,7 +11,7 @@ import urllib.request
 
 PHT = dt.timezone(dt.timedelta(hours=8), "PHT")
 
-STAGES = [("egg", 0), ("hatchling", 50), ("whelp", 200), ("drake", 450), ("elder", 900)]
+STAGES = [("one-tailed", 0), ("three-tailed", 50), ("five-tailed", 200), ("seven-tailed", 450), ("nine-tailed", 900)]
 RANKS = [(1, "novice"), (5, "apprentice"), (10, "adept"), (15, "artificer"), (20, "technomancer"),
          (30, "archmage"), (40, "mythic"), (50, "ascendant")]
 

@@ -1,9 +1,9 @@
-"""Sheet 04: flight log. Mission elapsed time, the mission profile through embi's stages, and the culture plate."""
+"""Sheet 04: flight log. Mission elapsed time, the mission profile through embi's five forms, and the culture plate."""
 from __future__ import annotations
 
 import datetime as dt
 
-from . import dragon as DR
+from . import fox as FX
 from . import pixel as P
 from .data import STAGES
 from .frame import THEMES, sheet
@@ -45,7 +45,7 @@ def _met(s, T) -> str:
 def _profile(s, T) -> str:
     out = [P.bitmap_text("MISSION PROFILE  SOL TO TAU CETI, 11.9 LY", T["dim"], 1.5, 32, 166),
            P.bitmap_text("SOL", T["dim"], 1.5, 40, 316),
-           P.bitmap_text("TAU CETI", T["dim"], 1.5, _pt(1)[0], 140, "middle"),
+           P.bitmap_text("TAU CETI", T["dim"], 1.5, _pt(1)[0], 124, "middle"),
            f'<line x1="40" y1="330" x2="960" y2="330" stroke="{T["rule"]}"/>']
     cur = _f(s["sparks"])
     n = 80
@@ -60,11 +60,11 @@ def _profile(s, T) -> str:
         reached = k <= s["stage"]
         out.append(f'<rect x="{x - 4:.0f}" y="{y - 4:.0f}" width="8" height="8" fill="{T["orange"] if reached else T["bg"]}" stroke="{T["orange"] if reached else T["dim"]}"/>')
         out.append(f'<rect x="{x:.0f}" y="{y + 8:.0f}" width="1" height="{330 - y - 8:.0f}" fill="{T["faint"]}"/>')
-        w_, h_ = DR.size(k)
-        sc = 1.5 if k < 3 else 1
-        px = DR.sprite(k)
-        pal = {c: c for c in set(px.values())} if reached else {c: T["faint"] for c in set(px.values())}
-        out.append(P.rects(px, pal, sc, x - w_ * sc / 2, y - 12 - h_ * sc))
+        w_, h_ = FX.size(k)
+        sc = 1.5 if k == 0 else 1
+        px = FX.pixels(k, "front")
+        icon = P.rects(px, {c: c for c in set(px.values())}, sc, x - w_ * sc / 2, y - 12 - h_ * sc)
+        out.append(icon if reached else f'<g opacity=".22">{icon}</g>')
         out.append(P.bitmap_text(name if reached else "???", T["fg"] if reached else T["dim"], 1.5, x, 340, "middle"))
         out.append(f'<text x="{x:.0f}" y="{368}" font-size="11" fill="{T["dim"]}" text-anchor="middle">{need} sparks</text>')
     if cur < 1:
