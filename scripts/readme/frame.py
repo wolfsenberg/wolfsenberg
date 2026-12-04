@@ -7,7 +7,7 @@ from . import pixel as P
 
 FONT = "'JetBrains Mono','IBM Plex Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace"
 PROJECT = "PROJECT WOLFSENBERG"
-SHEETS = 6
+SHEETS = 5
 
 _DARK = dict(bg="#000000", panel="#0e0e0e", fg="#ffffff", dim="#a3a3a3", mute="#5c5c5c", faint="#2b2b2b", rule="#3a3a3a")
 _LIGHT = dict(bg="#ffffff", panel="#f2f2f2", fg="#000000", dim="#555555", mute="#8f8f8f", faint="#dcdcdc", rule="#b5b5b5")

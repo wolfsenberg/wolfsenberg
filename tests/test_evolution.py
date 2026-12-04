@@ -1,4 +1,4 @@
-﻿"""Progression and sprite invariants that protect earned forms and animation anchors."""
+"""Progression and sprite invariants that protect earned forms and animation anchors."""
 from __future__ import annotations
 
 import datetime as dt
@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from readme import data, flightlog, fox, patches, tama
+from readme import data, flightlog, fox, tama
 
 
 def history(active=1000, per_day=25, idle=1):
@@ -47,19 +47,24 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(later['active_days'], earned['active_days'])
         self.assertTrue(tama.needs(later)['dormant'])
 
+    def test_final_form_fits_in_one_year(self):
+        # one contribution-day at a time, 5 a day on 5 days a week, reaches the last form inside 365 days
+        self.assertLessEqual(data.EVOLUTION_DAYS[-1], 365 * 5 // 7)
+        self.assertLessEqual(data.STAGES[-1][1], data.EVOLUTION_DAYS[-1] * 8)
+
     def test_growth_waits_for_the_slower_gate(self):
         self.assertEqual(data.evolution_progress(1000000, 0), 0)
         self.assertEqual(data.evolution_progress(0, 10000), 0)
-        self.assertAlmostEqual(data.evolution_progress(500, 45), .5)
-        self.assertEqual(data.evolution_progress(25000, 1000), 1)
-        values = [flightlog._f(n, d) for n,d in [(0,0),(500,45),(1000,90),(4000,240),(10000,500),(25000,1000)]]
+        self.assertAlmostEqual(data.evolution_progress(125, 15), .5)
+        self.assertEqual(data.evolution_progress(1800, 225), 1)
+        values = [flightlog._f(n, d) for n,d in [(0,0),(125,15),(250,30),(600,75),(1100,130),(1800,225)]]
         self.assertEqual(values, sorted(values))
         self.assertEqual((values[0], values[-1]), (0,1))
 
     def test_new_account_can_render_without_activity(self):
         empty = state(history(active=0,idle=1))
         self.assertEqual(empty['stage'],0)
-        for render in (tama.render, flightlog.render, patches.render):
+        for render in (tama.render, flightlog.render):
             ET.fromstring(render(empty,'dark'))
 
 
@@ -87,7 +92,6 @@ class SpriteTests(unittest.TestCase):
                         svg = tama.render(dict(s,night=night,idle=idle),theme)
                         ET.fromstring(svg)
                 ET.fromstring(flightlog.render(s,theme))
-                ET.fromstring(patches.render(s,theme))
 
 
 if __name__ == '__main__':

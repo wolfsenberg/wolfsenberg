@@ -11,9 +11,9 @@ import urllib.request
 
 PHT = dt.timezone(dt.timedelta(hours=8), "PHT")
 
-STAGES = [("wisp", 0), ("spirit", 1000), ("guardian", 4000), ("omen", 10000), ("eclipse deity", 25000)]
+STAGES = [("wisp", 0), ("spirit", 250), ("guardian", 600), ("omen", 1100), ("eclipse deity", 1800)]
 # Both gates must be met. A large burst of commits cannot skip sustained activity.
-EVOLUTION_DAYS = [0, 90, 240, 500, 1000]
+EVOLUTION_DAYS = [0, 30, 75, 130, 225]  # sized so wisp to deity is about one year of steady work
 RANKS = [(1, "novice"), (5, "apprentice"), (10, "adept"), (15, "artificer"), (20, "technomancer"),
          (30, "archmage"), (40, "mythic"), (50, "ascendant")]
 

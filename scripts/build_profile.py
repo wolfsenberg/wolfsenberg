@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import re  # noqa: E402
 
-from readme import buttons, card, data, flightlog, manifest, patches, tama, work  # noqa: E402
+from readme import buttons, card, data, flightlog, manifest, tama, work  # noqa: E402
 from readme.frame import gray  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,7 +84,6 @@ def main():
         out[f"03-selected-work-{theme}.svg"] = work.render(s, theme)
         out[f"04-flight-log-{theme}.svg"] = flightlog.render(s, theme)
         out[f"05-specimen-{theme}.svg"] = tama.render(s, theme)
-        out[f"06-patches-{theme}.svg"] = patches.render(s, theme)
     out["embi-final-form.svg"] = tama.render_final()
     for key, label in buttons.BUTTONS.items():
         out[f"btn-{key}.svg"] = buttons.render(label)

@@ -18,7 +18,7 @@ EYE, GLINT, MARK = "#050505", "#ffffff", "#3a3a3a"
 
 TAILS = [1, 3, 5, 7, 9]
 SIZE = [.70, .82, .94, 1.08, 1.18]
-TAIL_LEN = [20, 26, 31, 36, 39]
+TAIL_LEN = [20, 26, 31, 40, 47]
 COATS = [FUR, FUR, {"hi": "#dfdfdf", "mid": "#ababab", "dk": "#777777"},
          {"hi": "#9a9a9a", "mid": "#525252", "dk": "#303030"},
          {"hi": "#6d6d6d", "mid": "#292929", "dk": "#141414"}]
@@ -114,27 +114,30 @@ class _Canvas:
         return px
 
 
-def _tail(cv, name, bx, by, ang, L, rmax, curl, pal=TAIL, divine=False):
-    """A brush-shaped tail: thick in the middle, white at the tip, curling toward `curl`."""
+def _tail(cv, name, bx, by, ang, L, rmax, curl, pal=TAIL, glow=False):
+    """A bushy plume: rises, swells, then flicks outward at a pale flame tip."""
     a = math.radians(ang)
     dx, dy = math.cos(a), -math.sin(a)
     px_, py_ = -dy * curl, dx * curl
+    tip = .74 if glow else .8
     pts = []
-    n = 14
+    n = 16
     for i in range(n + 1):
         t = i / n
-        pts.append((bx + dx * L * t + px_ * L * .22 * t * t, by + dy * L * t + py_ * L * .22 * t * t,
-                    rmax * math.sin(math.pi * (.12 + .82 * t)) ** .8, t))
+        bend = L * (.08 * math.sin(math.pi * t) + .38 * t ** 3)
+        r = rmax * max(0, .55 + 1.6 * t - 2.0 * t * t) * (1 - t ** 4)  # swells, then burns down to a point
+        pts.append((bx + dx * L * t + px_ * bend, by + dy * L * t + py_ * bend, r, t))
     for (x1, y1, r1, t1), (x2, y2, _, _) in zip(pts, pts[1:]):
-        cv.capsule(name, x1, y1, x2, y2, max(.8, r1), WHITE if t1 >= .8 else pal)
-    if divine:
-        # Filament down each plume and a long, split flame tip.
-        x, y, _, _ = pts[-1]
-        cv.poly(name, [(x - 1, y + 1), (x + dx * 7 + px_ * 3, y + dy * 7 + py_ * 3),
-                       (x + 1, y - 1)], WHITE["hi"])
-        for i in (4, 7, 10):
-            x, y, _, _ = pts[i]
-            cv.dots(name, [(round(x), round(y))], WHITE["mid"])
+        cv.capsule(name, x1, y1, x2, y2, max(.9, r1), WHITE if t1 >= tip else pal)
+
+
+def _halo(cv, cx, cy, r):
+    """Thin broken ring behind the head of the final form."""
+    def f(x, y):
+        d = math.hypot(x + .5 - cx, y + .5 - cy)
+        ang = math.degrees(math.atan2(y + .5 - cy, x + .5 - cx)) % 360
+        return WHITE["hi"] if abs(d - r) < .75 and int(ang // 15) % 4 != 3 else None
+    cv._add("halo", (cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1), f)
 
 
 def _regalia(cv, k, cx, hy, u, side=False):
@@ -142,21 +145,26 @@ def _regalia(cv, k, cx, hy, u, side=False):
     if k < 2:
         return
     for sx in (-1, 1):
-        for j in range(k - 1):
+        for j in range(min(2, k - 1)):
             yy = hy + (7 + j * 4) * u
             cv.poly("ruff", [(cx + sx * 3 * u, yy - 2 * u),
                              (cx + sx * (10 + k + j) * u, yy - 3 * u),
                              (cx + sx * 5 * u, yy + 4 * u)], WHITE["mid"])
     if k >= 3:
-        for sx in (-1, 1):
-            cv.poly("crown", [(cx + sx * 3 * u, hy - 8 * u),
-                              (cx + sx * 9 * u, hy - (20 + k) * u),
-                              (cx + sx * 7 * u, hy - 8 * u)], WHITE["hi"])
-    if k == 4:
-        # The detached central diamond reads as a third eye / crown jewel.
-        yy = hy - 17 * u
-        cv.poly("crown", [(cx, yy - 4 * u), (cx + 2 * u, yy), (cx, yy + 4 * u), (cx - 2 * u, yy)], WHITE["hi"])
-        cv.dots("face", [(round(cx), round(yy))], EYE)
+        for sx in (-1, 1):  # short horns swept outward from the brow
+            cv.poly("crown", [(cx + sx * 2.5 * u, hy - 4.5 * u), (cx + sx * 8.5 * u, hy - (9 + k) * u),
+                              (cx + sx * 5 * u, hy - 4 * u)], WHITE["mid"])
+
+
+def _wings(n, sway):
+    """Front fan split into two wings so no tail ever rises straight up behind the head."""
+    if n == 1:
+        return [150 + sway]
+    left = (n + 1) // 2
+    right = n - left
+    span = lambda m, lo, hi: [lo + (hi - lo) * i / max(1, m - 1) for i in range(m)] if m > 1 else [(lo + hi) / 2]
+    angs = span(right, 10, 64) + span(left, 116, 170)
+    return [a + (sway if i % 2 else -sway) for i, a in enumerate(angs)]
 
 
 def _fan(n, lo, hi, sway):
@@ -170,7 +178,7 @@ def _side(k, blink, sway):
     fur = COATS[k]
     cv = _Canvas()
     floor, bx = 116, 70
-    L, rmax = TAIL_LEN[k] * u, (3.8 if k < 3 else 3.0) * u + .4
+    L, rmax = TAIL_LEN[k] * u * .9, 4.2 * u + .4
     hx, hy = bx + 13 * u, floor - (30 + k * 1.3) * u
     # tails behind everything, the furthest back first
     for i, a in sorted(enumerate(_fan(n, 98, 196, sway)), key=lambda p: -p[1]):
@@ -189,6 +197,8 @@ def _side(k, blink, sway):
     cv.ellipse("leg", bx + 15 * u, floor - .7, 3 * u, 1.3, DARK)
     cv.ellipse("hind", bx + 3 * u, floor - .7, 4.2 * u, 1.4, DARK)
     # head, cheek ruff, muzzle, ear
+    if k == 4:
+        _halo(cv, hx - 1 * u, hy - 3 * u, 15 * u)
     cv.poly("torso", [(hx - 3 * u, hy + 1 * u), (hx - 9 * u, hy + 6 * u), (hx - 1 * u, hy + 5.5 * u)], WHITE["mid"])
     cv.ellipse("torso", hx, hy, 6.5 * u, 5.5 * u, fur)
     cv.ellipse("torso", hx + 6.2 * u, hy + 1.6 * u, 4.6 * u, 2.6 * u, fur,
@@ -218,15 +228,15 @@ def _front(k, blink, sway, back=False):
     fur = COATS[k]
     cv = _Canvas()
     floor, cx = 116, 70
-    L, rmax = TAIL_LEN[k] * u * 1.08, (3.8 if k < 3 else 3.0) * u + .4
+    L, rmax = TAIL_LEN[k] * u * .95, 4.4 * u + .4
     hy = floor - (28 + k * 1.5) * u
-    angles = _fan(n, 18, 162, sway) if n > 1 else [148 + sway]
+    angles = _wings(n, sway)
 
     def tails():
         order = sorted(enumerate(angles), key=lambda p: -abs(p[1] - 90))  # outermost first, centre on top
         for i, a in order:
             curl = 1 if a > 90 else -1
-            length = L * (1.45 - .45 * abs(a - 90) / 72) if n > 1 else L
+            length = L * ((1.0 if i % 2 == 0 else .8) if n > 3 else 1.0)  # alternate long and short plumes
             _tail(cv, f"tail{i}", cx, floor - 11 * u, a, length, rmax, curl, TAIL_COATS[k], k >= 3)
 
     if not back:
@@ -245,12 +255,14 @@ def _front(k, blink, sway, back=False):
     for sx in (-1, 1):
         cv.poly("torso", [(cx + sx * 5.5 * u, hy - 1 * u), (cx + sx * 11 * u, hy + 5 * u), (cx + sx * 3 * u, hy + 5.5 * u)],
                 fur["mid"] if back else WHITE["mid"])
+    if k == 4:
+        _halo(cv, cx, hy - 4 * u, 19 * u)
     # Round and wide as a cub; long and angular at the higher forms.
     cv.ellipse("torso", cx, hy, (9.8 if k == 0 else 8.8 - k * .45) * u, (7.2 if k == 0 else 6.8 - k * .35) * u, fur)
     for sx in (-1, 1):
         ear = [(cx + sx * 7.6 * u, hy - 1.5 * u), (cx + sx * 2.4 * u, hy - 5.4 * u), (cx + sx * 7.4 * u, hy - 12.5 * u)]
         cv.poly(f"ear{sx}", ear, fur["hi"] if not back else fur["mid"])
-        if not back:
+        if not back and k < 4:
             cv.poly(f"ear{sx}", [(cx + sx * 6.4 * u, hy - 3.6 * u), (cx + sx * 4 * u, hy - 5.2 * u), (cx + sx * 6.6 * u, hy - 10 * u)], DARK["mid"])
         else:
             cv.poly(f"ear{sx}", [(cx + sx * 7.5 * u, hy - 9 * u), (cx + sx * 6 * u, hy - 9.4 * u), (cx + sx * 7.4 * u, hy - 12.5 * u)], DARK["mid"])
@@ -289,10 +301,6 @@ def _front(k, blink, sway, back=False):
     mark_y = round(hy - 4.6 * u)
     cv.dots("face", [(c - 1, mark_y + 1), (c, mark_y + 1), (c - 1, mark_y + 2), (c, mark_y + 2), (c, mark_y), (c - 1, mark_y + 3) if u > .8 else (c, mark_y + 2)], GLINT if k >= 3 else MARK)
     _regalia(cv, k, cx, hy, u)
-    if k >= 3:
-        for j in range(3):
-            yy = round(hy + (11 + j * 3) * u)
-            cv.dots("face", [(c - 1, yy), (c, yy), (c - 2, yy + 1), (c + 1, yy + 1)], GLINT if k == 4 else DARK["dk"])
     return cv.draw(floor, "#939393" if k >= 3 else OUT)
 
 

@@ -1,4 +1,4 @@
-"""Sheet 05: the sanctum. embi, an original pixel kitsune, gains tails with contributions and turns around in its chamber."""
+"""Sheet 05: the sanctum. embi, an original pixel kitsune, climbs from wisp to eclipse deity and turns around in its chamber."""
 from __future__ import annotations
 
 import datetime as dt
@@ -102,14 +102,14 @@ def _backdrop(stage: int, floor: int) -> str:
     out.append(f'<circle cx="{cx}" cy="{cy}" r="155" stroke="#4b4b4b" stroke-dasharray="2 12"/>')
     if stage >= 2:
         out.append(f'<circle cx="{cx}" cy="{cy}" r="163" stroke="#707070" stroke-width="1" stroke-dasharray="52 16 3 16"/>')
-    for k in range(8 + stage * 2):
-        a = math.tau * k / (8 + stage * 2)
+    for k in range(4 + stage):
+        a = math.tau * k / (4 + stage) - math.pi / 2
         x, y = cx + 155 * math.cos(a), cy + 155 * math.sin(a)
         out.append(f'<path d="M{x-3:.1f},{y:.1f} l3,-5 3,5 -3,5 Z" stroke="#b8b8b8" stroke-width="1"/>')
     out.append('</g>')
     if stage >= 3:
         # Floating fragments / interrupted rays replace the soft early moonlight.
-        for k, (x, y) in enumerate([(90,290),(414,267),(115,406),(400,420),(152,178),(355,173)]):
+        for k, (x, y) in enumerate([(90,290),(414,267),(400,420)]):
             out.append(f'<g class="drift" style="animation-delay:-{k}s"><path d="M{x},{y-14} l7,20 -8,13 -5,-18 Z" fill="#151515" stroke="#818181"/></g>')
         out.append('<g class="shimmer" fill="none" stroke="#bcbcbc" stroke-width="1" shape-rendering="geometricPrecision">'
                    '<path d="M254,145 v24 M244,157 h20 M65,316 h22 M421,316 h22"/>'
