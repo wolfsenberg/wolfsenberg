@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import os
 import sys
+import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -52,7 +53,16 @@ def main():
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if not token:
             sys.exit("set GH_TOKEN, or pass --data snapshot.json")
-        snap = data.fetch(token, os.environ.get("GH_USER", "wolfsenberg"), [p[1] for p in work.PROJECTS])
+        user, featured = os.environ.get("GH_USER", "wolfsenberg"), [p[1] for p in work.PROJECTS]
+        try:
+            snap = data.fetch(token, user, featured)
+        except urllib.error.HTTPError as ex:
+            # an expired or revoked PROFILE_TOKEN should not stop the sheets: fall back to public data
+            fallback = os.environ.get("GH_FALLBACK_TOKEN")
+            if ex.code not in (401, 403) or not fallback or fallback == token:
+                raise
+            print(f"::warning::PROFILE_TOKEN was refused ({ex.code}); built from public data. Renew the token.")
+            snap = data.fetch(fallback, user, featured)
         if a.dump:
             with open(a.dump, "w", encoding="utf-8") as f:
                 json.dump(snap, f)

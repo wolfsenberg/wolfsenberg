@@ -33,9 +33,12 @@ jobs:
       - name: Render SVGs
         run: python scripts/build_profile.py
         env:
-          # PROFILE_TOKEN (a classic PAT with the repo scope) lets the sheets count private repositories too.
+          # PROFILE_TOKEN: a fine-grained, read-only token (Metadata + Contents: read) that lets the sheets count
+          # private repositories. Only totals and language sizes are drawn; private names never appear.
+          # If it expires, the build falls back to public data and leaves a warning on the run.
           # Without it the run sees public repositories only, and the sheets say so.
           GH_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_FALLBACK_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_USER: ${{ github.repository_owner }}
 
       - name: Commit
