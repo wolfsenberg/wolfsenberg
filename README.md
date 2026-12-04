@@ -40,7 +40,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/04-flight-log-dark.svg" />
-    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a light-year scale from Sol to Tau Ceti with the five form gates and the probe's position, and a 52-week map of daily contributions." />
+    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, an evolution-select screen with Kage's five forms (locked ones hidden behind a padlock), experience bars to the next form, a route map from Sol to Tau Ceti, and a 52-week map of daily contributions." />
   </picture>
 </p>
 

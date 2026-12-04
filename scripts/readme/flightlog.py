@@ -8,7 +8,7 @@ from . import pixel as P
 from .data import STAGES, EVOLUTION_DAYS, evolution_progress, stage_for
 from .frame import THEMES, sheet
 
-W, H = 1000, 712
+W, H = 1000, 742
 GLOW = {"dark": ["#4d4d4d", "#858585", "#c2c2c2", "#ffffff"], "light": ["#bdbdbd", "#858585", "#4a4a4a", "#000000"]}
 
 
@@ -46,52 +46,109 @@ def _ink(px: dict, T: dict) -> dict:
     return {c: inv(c) for c in set(px.values())}
 
 
+LOCK = ["..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"]
+CURSOR = ["#####", ".###.", "..#.."]
+CHEVRON = ["#...", "##..", ".##.", "..##", ".##.", "##..", "#..."]
+ROMAN = ["I", "III", "V", "VII", "IX"]
+
+
+def _frame(x, y, w, h, T, bold=False):
+    """8-bit window: notched corners, a hairline inner bevel."""
+    ink = T["fg"] if bold else T["rule"]
+    t = 2 if bold else 1
+    return (f'<rect x="{x + 3}" y="{y}" width="{w - 6}" height="{t}" fill="{ink}"/><rect x="{x + 3}" y="{y + h - t}" width="{w - 6}" height="{t}" fill="{ink}"/>'
+            f'<rect x="{x}" y="{y + 3}" width="{t}" height="{h - 6}" fill="{ink}"/><rect x="{x + w - t}" y="{y + 3}" width="{t}" height="{h - 6}" fill="{ink}"/>'
+            f'<rect x="{x + 1}" y="{y + 1}" width="2" height="2" fill="{ink}"/><rect x="{x + w - 3}" y="{y + 1}" width="2" height="2" fill="{ink}"/>'
+            f'<rect x="{x + 1}" y="{y + h - 3}" width="2" height="2" fill="{ink}"/><rect x="{x + w - 3}" y="{y + h - 3}" width="2" height="2" fill="{ink}"/>'
+            f'<rect x="{x + 5}" y="{y + 5}" width="{w - 10}" height="{h - 10}" fill="none" stroke="{T["faint"]}"/>')
+
+
+def _meter(x, y, frac, cells, T):
+    on = round(max(0, min(1, frac)) * cells)
+    return "".join(f'<rect x="{x + k * 8}" y="{y}" width="6" height="10" fill="{T["fg"] if k < on else T["faint"]}"/>' for k in range(cells))
+
+
 def _profile(s, T) -> str:
-    """Every form stands over its gate on a light-year scale. Locked forms are silhouettes with a question mark."""
-    x0, x1, ry = 80, 920, 400
-    px = lambda ly: x0 + (x1 - x0) * ly / LY
-    cur = _f(s["sparks"], s["active_days"]) * LY
-    out = [P.bitmap_text("TRAJECTORY", T["dim"], 1.5, 32, 182),
-           P.bitmap_text(f"{cur:.1f} OF {LY} LY", T["fg"], 1.5, 968, 182, "end")]
-    last = len(STAGES) - 1
-    base = 300  # sprite feet
+    """Evolution select: one card per form, the current one under a blinking cursor, locked ones behind a padlock."""
+    top, cw, ch, gap = 214, 168, 176, 24
+    x0 = (1000 - (5 * cw + 4 * gap)) / 2
+    out = [P.bitmap_text("EVOLUTION", T["fg"], 2, 32, 176),
+           P.bitmap_text(f"FORM {s['stage'] + 1} OF {len(STAGES)}", T["dim"], 1.5, 968, 179, "end")]
     for k, (name, need) in enumerate(STAGES):
-        gx = px(LY * k / last)
-        w, h = FX.size(k)
-        cx = min(max(gx, 32 + w / 2), 968 - w / 2)
+        x = x0 + k * (cw + gap)
         reached = k <= s["stage"]
+        current = k == s["stage"]
+        out.append(f'<rect x="{x:.0f}" y="{top}" width="{cw}" height="{ch}" fill="{T["panel"] if reached else T["bg"]}"/>')
+        out.append(_frame(round(x), top, cw, ch, T, bold=current))
+        out.append(P.bitmap_text(ROMAN[k], T["fg"] if reached else T["mute"], 1.5, x + 14, top + 14))
+        out.append(P.bitmap_text(f"0{k + 1}", T["mute"], 1.5, x + cw - 14, top + 14, "end"))
+        # sprite on a pedestal
+        w, h = FX.size(k)
+        sc = min((44, 56, 68, 80, 86)[k] / h, 150 / w)  # each form visibly taller than the last
+        floor = top + 128
+        cx = x + cw / 2
+        out.append(f'<rect x="{cx - 40:.0f}" y="{floor + 2}" width="80" height="2" fill="{T["rule"]}"/>'
+                   f'<rect x="{cx - 28:.0f}" y="{floor + 6}" width="56" height="2" fill="{T["faint"]}"/>')
         sprite = FX.pixels(k, "front")
         if reached:
-            out.append(P.rects(sprite, _ink(sprite, T), 1, cx - w / 2, base - h))
+            out.append(P.rects(sprite, _ink(sprite, T), sc, cx - w * sc / 2, floor - h * sc))
         else:
-            out.append(P.rects(sprite, T["faint"], 1, cx - w / 2, base - h))
-            out.append(P.bitmap_text("?", T["dim"], 3, cx, base - h / 2 - 10, "middle"))
-        label = name if reached else "???"
-        out.append(P.bitmap_text(label, T["fg"] if reached else T["dim"], 1.5, cx, base + 16, "middle"))
-        gate = "launch" if k == 0 else f"{need:,} + {EVOLUTION_DAYS[k]} days"
-        out.append(f'<text x="{cx:.0f}" y="{base + 46}" font-size="11" fill="{T["dim"]}" text-anchor="middle">{gate}</text>')
-        out.append(f'<rect x="{gx:.0f}" y="{base + 56}" width="1" height="{ry - base - 56}" fill="{T["dim"] if reached else T["rule"]}"/>')
-    out.append(f'<rect x="{x0}" y="{ry}" width="{x1 - x0}" height="1" fill="{T["rule"]}"/>')
-    out.append(f'<rect x="{x0}" y="{ry - 1}" width="{px(cur) - x0:.1f}" height="3" fill="{T["fg"]}"/>')
-    for q in range(int(LY * 4) + 1):
-        ly = q / 4
-        major = q % 4 == 0
-        out.append(f'<rect x="{px(ly):.1f}" y="{ry + 3}" width="1" height="{9 if major else 4}" fill="{T["dim"] if major else T["rule"]}"/>')
-        if major:
-            out.append(f'<text x="{px(ly):.1f}" y="{ry + 28}" font-size="11" fill="{T["dim"]}" text-anchor="middle">{int(ly)}</text>')
-    out.append(P.bitmap_text("SOL", T["dim"], 1.5, x0, ry + 40))
-    out.append(P.bitmap_text("TAU CETI, 11.9", T["dim"], 1.5, x1, ry + 40, "end"))
-    out.append(P.bitmap_text("LIGHT YEARS", T["mute"], 1, (x0 + x1) / 2, ry + 42, "middle"))
-    sx = px(cur)
-    out.append(P.sprite(PROBE, T["fg"], 2, sx - 16, ry - 22))
-    for j in range(4):
-        out.append(f'<rect x="{sx - 22 - j * 7:.0f}" y="{ry - 18}" width="3" height="2" fill="{T["fg"]}" opacity="{.6 - j * .14:.2f}"/>')
+            out.append(P.rects(sprite, T["faint"], sc, cx - w * sc / 2, floor - h * sc))
+            out.append(P.sprite(LOCK, T["dim"], 3, cx - 10.5, floor - h * sc / 2 - 12))
+        # name plate
+        py = top + ch - 34
+        if current:
+            out.append(f'<rect x="{x + 6:.0f}" y="{py}" width="{cw - 12}" height="28" fill="{T["fg"]}"/>')
+        out.append(P.bitmap_text(name if reached else "???", T["bg"] if current else T["fg"] if reached else T["dim"], 1.5, cx, py + 9, "middle"))
+        # status under the card
+        got = s["form_dates"][k]
+        if current:
+            status = "CURRENT"
+        elif got:
+            status = "CLEARED " + got.strftime("%d %b %y").upper()
+        else:
+            status = f"{need:,} + {EVOLUTION_DAYS[k]}D"
+        out.append(P.bitmap_text(status, T["fg"] if current else T["dim"], 1, cx, top + ch + 12, "middle"))
+        if current:  # blinking selection cursor
+            out.append(f'<g>{P.sprite(CURSOR, T["fg"], 3, cx - 7.5, top - 16)}'
+                       f'<animate attributeName="opacity" values="1;0" dur="1s" calcMode="discrete" repeatCount="indefinite"/></g>')
+        if k < len(STAGES) - 1:
+            ax = x + cw + gap / 2 - 4
+            out.append(P.sprite(CHEVRON, T["fg"] if k < s["stage"] else T["rule"], 2, ax - 2, top + ch / 2 - 7))
+
+    # experience to the next form, then the route map
+    ey = top + ch + 46
+    nxt, nd = s["next_need"], s["next_days"]
+    out.append(P.bitmap_text("EXP TO NEXT FORM" if nxt else "MAX FORM", T["dim"], 1.5, 32, ey))
+    bars = [("CONTRIB", s["sparks"] / nxt if nxt else 1, f"{s['sparks']:,}/{nxt:,}" if nxt else f"{s['sparks']:,}"),
+            ("ACTIVE", s["active_days"] / nd if nd else 1, f"{s['active_days']}/{nd}" if nd else f"{s['active_days']}")]
+    for j, (lab, frac, val) in enumerate(bars):
+        bx = 230 + j * 380
+        out.append(P.bitmap_text(lab, T["fg"], 1.5, bx, ey))
+        out.append(_meter(bx + 76, ey - 1, frac, 24, T))
+        out.append(f'<text x="{bx + 76 + 24 * 8 + 8}" y="{ey + 9}" font-size="12" fill="{T["fg"]}">{val}</text>')
+
+    my = ey + 40
+    x1, x2 = 230, 968
+    cur = _f(s["sparks"], s["active_days"]) * LY
+    px = lambda ly: x1 + (x2 - x1) * ly / LY
+    out.append(P.bitmap_text("ROUTE", T["dim"], 1.5, 32, my - 4))
+    out.append(P.bitmap_text("SOL", T["dim"], 1, x1, my + 10))
+    out.append(P.bitmap_text(f"TAU CETI  {cur:.1f}/{LY} LY", T["dim"], 1, x2, my + 10, "end"))
+    for q in range(int(LY) + 1):
+        out.append(f'<rect x="{px(q):.0f}" y="{my - 3}" width="1" height="6" fill="{T["rule"]}"/>')
+    out.append(f'<rect x="{x1}" y="{my}" width="{x2 - x1}" height="1" fill="{T["rule"]}"/>')
+    out.append(f'<rect x="{x1}" y="{my - 1}" width="{px(cur) - x1:.1f}" height="3" fill="{T["fg"]}"/>')
+    for k in range(len(STAGES)):
+        gx = px(LY * k / (len(STAGES) - 1))
+        out.append(f'<rect x="{gx - 3:.0f}" y="{my - 3}" width="6" height="6" fill="{T["fg"] if k <= s["stage"] else T["bg"]}" stroke="{T["dim"]}"/>')
+    out.append(P.sprite(PROBE, T["fg"], 1.5, px(cur) - 7, my - 14, flip=True))
     return "".join(out)
 
 
 def _plate(s, T, glow) -> str:
-    x0, y0, dx, dy = 92, 532, 16.4, 15
-    out = [P.bitmap_text("CULTURE PLATE  52 X 7", T["dim"], 1.5, 32, 492),
+    x0, y0, dx, dy = 92, 562, 16.4, 15
+    out = [P.bitmap_text("CULTURE PLATE  52 X 7", T["dim"], 1.5, 32, 522),
            f'<rect x="{x0 - 30}" y="{y0 - 16}" width="{52 * dx + 44:.0f}" height="{7 * dy + 18}" rx="14" fill="{T["panel"]}" stroke="{T["rule"]}" shape-rendering="geometricPrecision"/>']
     for d, lab in enumerate("SMTWTFS"):
         out.append(P.bitmap_text(lab, T["dim"], 1.5, x0 - 22, y0 + d * dy - 5))
