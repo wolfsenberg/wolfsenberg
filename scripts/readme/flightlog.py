@@ -8,7 +8,7 @@ from . import pixel as P
 from .data import STAGES, EVOLUTION_DAYS, evolution_progress, stage_for
 from .frame import THEMES, sheet
 
-W, H = 1000, 632
+W, H = 1000, 712
 GLOW = {"dark": ["#4d4d4d", "#858585", "#c2c2c2", "#ffffff"], "light": ["#bdbdbd", "#858585", "#4a4a4a", "#000000"]}
 
 
@@ -38,23 +38,39 @@ PROBE = ["..##.....", ".####....", "#########", ".####....", "..##....."]  # sid
 LY = 11.9
 
 
+def _ink(px: dict, T: dict) -> dict:
+    """Sprites are drawn for a dark scene; on white paper their greys are inverted so the outline stays dark."""
+    if T["bg"] != "#ffffff":
+        return {c: c for c in set(px.values())}
+    inv = lambda c: "#" + "".join(f"{255 - int(c[i:i + 2], 16):02x}" for i in (1, 3, 5))
+    return {c: inv(c) for c in set(px.values())}
+
+
 def _profile(s, T) -> str:
-    """A light-year scale from Sol to Tau Ceti. Form gates sit on it; the probe is where the contributions put it."""
-    x0, x1, ry = 80, 920, 330
+    """Every form stands over its gate on a light-year scale. Locked forms are silhouettes with a question mark."""
+    x0, x1, ry = 80, 920, 400
     px = lambda ly: x0 + (x1 - x0) * ly / LY
     cur = _f(s["sparks"], s["active_days"]) * LY
     out = [P.bitmap_text("TRAJECTORY", T["dim"], 1.5, 32, 182),
            P.bitmap_text(f"{cur:.1f} OF {LY} LY", T["fg"], 1.5, 968, 182, "end")]
     last = len(STAGES) - 1
+    base = 300  # sprite feet
     for k, (name, need) in enumerate(STAGES):
         gx = px(LY * k / last)
+        w, h = FX.size(k)
+        cx = min(max(gx, 32 + w / 2), 968 - w / 2)
         reached = k <= s["stage"]
-        ink = T["fg"] if reached else T["dim"]
-        out.append(f'<rect x="{gx:.0f}" y="244" width="1" height="{ry - 244}" fill="{T["dim"] if reached else T["rule"]}"/>')
-        anchor = "start" if k == 0 else "end" if k == last else "middle"
-        out.append(P.bitmap_text(name, ink, 1.5, gx, 206, anchor))
+        sprite = FX.pixels(k, "front")
+        if reached:
+            out.append(P.rects(sprite, _ink(sprite, T), 1, cx - w / 2, base - h))
+        else:
+            out.append(P.rects(sprite, T["faint"], 1, cx - w / 2, base - h))
+            out.append(P.bitmap_text("?", T["dim"], 3, cx, base - h / 2 - 10, "middle"))
+        label = name if reached else "???"
+        out.append(P.bitmap_text(label, T["fg"] if reached else T["dim"], 1.5, cx, base + 16, "middle"))
         gate = "launch" if k == 0 else f"{need:,} + {EVOLUTION_DAYS[k]} days"
-        out.append(f'<text x="{gx:.0f}" y="236" font-size="11" fill="{T["dim"]}" text-anchor="{anchor}">{gate}</text>')
+        out.append(f'<text x="{cx:.0f}" y="{base + 46}" font-size="11" fill="{T["dim"]}" text-anchor="middle">{gate}</text>')
+        out.append(f'<rect x="{gx:.0f}" y="{base + 56}" width="1" height="{ry - base - 56}" fill="{T["dim"] if reached else T["rule"]}"/>')
     out.append(f'<rect x="{x0}" y="{ry}" width="{x1 - x0}" height="1" fill="{T["rule"]}"/>')
     out.append(f'<rect x="{x0}" y="{ry - 1}" width="{px(cur) - x0:.1f}" height="3" fill="{T["fg"]}"/>')
     for q in range(int(LY * 4) + 1):
@@ -74,8 +90,8 @@ def _profile(s, T) -> str:
 
 
 def _plate(s, T, glow) -> str:
-    x0, y0, dx, dy = 92, 452, 16.4, 15
-    out = [P.bitmap_text("CULTURE PLATE  52 X 7", T["dim"], 1.5, 32, 420),
+    x0, y0, dx, dy = 92, 532, 16.4, 15
+    out = [P.bitmap_text("CULTURE PLATE  52 X 7", T["dim"], 1.5, 32, 492),
            f'<rect x="{x0 - 30}" y="{y0 - 16}" width="{52 * dx + 44:.0f}" height="{7 * dy + 18}" rx="14" fill="{T["panel"]}" stroke="{T["rule"]}" shape-rendering="geometricPrecision"/>']
     for d, lab in enumerate("SMTWTFS"):
         out.append(P.bitmap_text(lab, T["dim"], 1.5, x0 - 22, y0 + d * dy - 5))

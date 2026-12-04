@@ -76,7 +76,6 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     for i, runs in enumerate(art):
         spans = "".join(f'<tspan fill="{c}">{escape(tx)}</tspan>' if c else escape(tx) for tx, c in runs)
         cam.append(f'<text x="24" y="{90 + i*10}" font-size="9" xml:space="preserve">{spans}</text>')
-    cam.append(f'<text x="30" y="{H - 78}" font-size="11" fill="#7a7a7a">github.com/{escape(d["login"])}</text>')
 
     # ── right: dossier ──
     x0, xr = cam_w + 26, W - 30
@@ -118,13 +117,21 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
         out.append(f'<text x="{cx:.0f}" y="{y}" font-size="20" font-weight="700" fill="{T["fg"]}">{v}</text>')
         out.append(f'<text x="{cx:.0f}" y="{y + 16}" font-size="11" fill="{T["dim"]}">{lab}</text>')
 
+    # recent public activity, newest first
+    y += 56
+    out.append(f'<rect x="{x0}" y="{y - 16}" width="{xr - x0}" height="1" fill="{T["rule"]}"/>')
+    out.append(P.bitmap_text("RECENT", T["dim"], 1.5, x0, y))
+    y += 30
+    for when, what in (s["feed"][:4] or [("", "quiet for now")]):
+        what = what if len(what) <= 54 else what[:53] + "…"
+        out.append(f'<text x="{x0}" y="{y}" font-size="12.5" fill="{T["fg"]}">{escape(what)}</text>'
+                   f'<text x="{xr}" y="{y}" font-size="12" fill="{T["dim"]}" text-anchor="end">{escape(when)} ago</text>')
+        y += 21
+
     # ── footer: where the numbers come from ──
     by = H - 44
-    bar = [f'<rect x="14" y="{by}" width="{W - 28}" height="30" fill="{T["panel"]}" stroke="{T["rule"]}"/>']
-    last = s["feed"][0] if s["feed"] else None
-    if last:
-        what = last[1] if len(last[1]) <= 56 else last[1][:55] + "…"
-        bar.append(f'<text x="30" y="{by + 20}" font-size="12.5" fill="{T["dim"]}">latest activity  <tspan fill="{T["fg"]}">{escape(what)}</tspan>, {escape(last[0])} ago</text>')
-    bar.append(f'<text x="{W - 30}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">refreshed every 2 hours from the GitHub API</text>')
+    bar = [f'<rect x="14" y="{by}" width="{W - 28}" height="30" fill="{T["panel"]}" stroke="{T["rule"]}"/>',
+           f'<text x="30" y="{by + 20}" font-size="12.5" fill="{T["dim"]}">github.com/<tspan fill="{T["fg"]}">{escape(d["login"])}</tspan></text>',
+           f'<text x="{W - 30}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">refreshed every 2 hours from the GitHub API</text>']
 
     return sheet(W, H, theme, 1, "personnel file", s["sync"], "".join(cam) + "".join(out) + "".join(bar))

@@ -177,16 +177,16 @@ def _log(s: dict, n: dict, T: dict) -> str:
     out.append(f'<text x="{x0}" y="232" font-size="12" fill="{T["dim"]}">Hunger {n["hunger"]}/4   Mood {n["happy"]}/4   Growth {evolution_progress(s["sparks"],s["active_days"]):.0%}</text>')
 
     # ledger: every form, with the day it was earned or what it still needs
-    ly = 290
+    ly = 278
     out.append(P.bitmap_text("LEDGER", T["dim"], 1.5, x0, ly - 16))
     out.append(f'<rect x="{x0}" y="{ly - 4}" width="452" height="1" fill="{T["rule"]}"/>')
     roman = ["I", "III", "V", "VII", "IX"]
     for k, (name, need) in enumerate(STAGES):
-        yy = ly + 18 + k * 24
+        yy = ly + 20 + k * 28
         got = s["form_dates"][k]
         ink = T["fg"] if got else T["dim"]
         weight = 700 if k == s["stage"] else 400
-        out.append(f'<text x="{x0}" y="{yy}" font-size="12.5" fill="{ink}" font-weight="{weight}" xml:space="preserve">{roman[k]:<5}{name.title()}</text>')
+        out.append(f'<text x="{x0}" y="{yy}" font-size="12.5" fill="{ink}" font-weight="{weight}" xml:space="preserve">{roman[k]:<5}{name.title() if got else "???"}</text>')
         if got:
             right = got.strftime("%d %b %Y").upper()
         elif k == s["stage"] + 1:
@@ -198,7 +198,7 @@ def _log(s: dict, n: dict, T: dict) -> str:
     days = s["data"]["days"]
     today = s["today"]
 
-    out.append(P.bitmap_text("NOTES", T["dim"], 1.5, x0, 480))
+    out.append(P.bitmap_text("NOTES", T["dim"], 1.5, x0, 460))
     for k in range(5):
         d = today - dt.timedelta(days=k)
         v = days.get(d.isoformat(), 0)
@@ -206,7 +206,7 @@ def _log(s: dict, n: dict, T: dict) -> str:
             note = f"{v} contribution{'s' if v != 1 else ''}" + (" so far" if k == 0 else "") + ("." if v < 10 else ". the foxfire burns brighter.")
         else:
             note = "none yet today." if k == 0 else "no contributions."
-        out.append(f'<text x="{x0}" y="{506 + k*20}" font-size="12.5" fill="{T["dim"]}" xml:space="preserve">'
+        out.append(f'<text x="{x0}" y="{486 + k*21}" font-size="12.5" fill="{T["dim"]}" xml:space="preserve">'
                    f'day {s["age_days"] - k:<5}<tspan fill="{T["fg"] if v else T["dim"]}">{escape(note)}</tspan></text>')
     return "".join(out)
 
