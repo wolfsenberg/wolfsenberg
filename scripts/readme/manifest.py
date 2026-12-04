@@ -32,7 +32,7 @@ def render(s: dict, theme: str) -> str:
     # manifest table
     x0, x1, x2, xr = 32, 120, 250, 610
     y = 76
-    out.append(P.bitmap_text("PAYLOAD MANIFEST", T["dim"], 1.5, x0, y))
+    out.append(P.bitmap_text("STACK", T["dim"], 1.5, x0, y))
     y += 22
     out.append(f'<rect x="{x0}" y="{y}" width="{xr - x0}" height="24" fill="{T["panel"]}" stroke="{T["rule"]}"/>')
     for x, h in [(x0 + 10, "P/N"), (x1 + 10, "CLASS"), (x2 + 10, "CONTENTS")]:
@@ -89,6 +89,6 @@ def render(s: dict, theme: str) -> str:
     # motto, set like a mission statement under both columns
     my = ly + 30
     out.append(f'<rect x="{x0}" y="{my - 22}" width="{1000 - 2*x0}" height="1" fill="{T["rule"]}"/>')
-    out.append(P.bitmap_text("MISSION STATEMENT", T["dim"], 1.5, x0, my - 4))
+    out.append(P.bitmap_text("MOTTO", T["dim"], 1.5, x0, my - 4))
     out.append(f'<text x="{x0 + 190}" y="{my + 6}" font-size="14" font-style="italic" fill="{T["fg"]}">{escape(MOTTO)}</text>')
     return sheet(1000, my + 36, theme, 2, "tech stack", s["sync"], "".join(out))

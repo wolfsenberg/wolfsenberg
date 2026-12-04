@@ -39,8 +39,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/04-flight-log-dark.svg" />
-    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, an evolution-select screen with Kage's five forms (locked ones hidden behind a padlock), experience bars to the next form, a route map from Sol to Tau Ceti, and a 52-week map of daily contributions." />
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/04-ascension-dark.svg" />
+    <img src="./assets/04-ascension-light.svg" width="100%" alt="Ascension: player level and experience, streak and activity tiles, an evolution-select screen with Kage's five forms (locked ones hidden behind a padlock), experience bars to the next form, and a 52-week activity grid." />
   </picture>
 </p>
 

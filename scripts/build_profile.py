@@ -82,7 +82,7 @@ def main():
         out[f"01-crew-file-{theme}.svg"] = card.render(s, avatar, theme)
         out[f"02-tech-stack-{theme}.svg"] = manifest.render(s, theme)
         out[f"03-selected-work-{theme}.svg"] = work.render(s, theme)
-        out[f"04-flight-log-{theme}.svg"] = flightlog.render(s, theme)
+        out[f"04-ascension-{theme}.svg"] = flightlog.render(s, theme)
         out[f"05-specimen-{theme}.svg"] = tama.render(s, theme)
     for key, label in buttons.BUTTONS.items():
         out[f"btn-{key}.svg"] = buttons.render(label)
