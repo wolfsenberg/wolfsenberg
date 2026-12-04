@@ -11,9 +11,27 @@ import urllib.request
 
 PHT = dt.timezone(dt.timedelta(hours=8), "PHT")
 
-STAGES = [("one-tailed", 0), ("three-tailed", 50), ("five-tailed", 200), ("seven-tailed", 450), ("nine-tailed", 900)]
+STAGES = [("wisp", 0), ("spirit", 1000), ("guardian", 4000), ("omen", 10000), ("eclipse deity", 25000)]
+# Both gates must be met. A large burst of commits cannot skip sustained activity.
+EVOLUTION_DAYS = [0, 90, 240, 500, 1000]
 RANKS = [(1, "novice"), (5, "apprentice"), (10, "adept"), (15, "artificer"), (20, "technomancer"),
          (30, "archmage"), (40, "mythic"), (50, "ascendant")]
+
+
+def stage_for(sparks: int, active_days: int) -> int:
+    """Highest form earned by lifetime calendar contributions AND active days."""
+    return max(k for k, (_, need) in enumerate(STAGES)
+               if sparks >= need and active_days >= EVOLUTION_DAYS[k])
+
+
+def evolution_progress(sparks: int, active_days: int) -> float:
+    """0..1 within the current form; the slower of the two gates controls growth."""
+    stage = stage_for(sparks, active_days)
+    if stage == len(STAGES) - 1:
+        return 1.0
+    contributions = (sparks - STAGES[stage][1]) / (STAGES[stage + 1][1] - STAGES[stage][1])
+    days = (active_days - EVOLUTION_DAYS[stage]) / (EVOLUTION_DAYS[stage + 1] - EVOLUTION_DAYS[stage])
+    return max(0.0, min(1.0, contributions, days))
 
 
 def _req(url: str, token: str, body: dict | None = None):
@@ -203,7 +221,8 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
     today = dt.date.fromisoformat(dates[-1])
     vals = [days[d] for d in dates]
     year = vals[-365:]
-    sparks = sum(year)
+    sparks = sum(vals)
+    active_days = sum(v > 0 for v in vals)
 
     i = len(vals) - 1
     if vals[i] == 0:  # today still counts as "not yet", so mornings don't reset the streak
@@ -220,7 +239,7 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
     idle = (today - dt.date.fromisoformat(last)).days if last else 999
     active7 = sum(1 for v in vals[-7:] if v > 0)
 
-    stage = max(k for k, (_, need) in enumerate(STAGES) if sparks >= need)
+    stage = stage_for(sparks, active_days)
     t = data["totals"]
     xp = (t["commits"] * 10 + t["prs"] * 40 + t["issues"] * 20 + t["reviews"] * 30
           + data["stars"] * 25 + data["followers"] * 15 + data["repos"] * 50 + best * 20)
@@ -247,8 +266,11 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
         data=data, now=now, local=local, sync=local.strftime("SYNC %H:%M PHT %d %b"),
         met=(now - dt.datetime.fromisoformat(data["created_at"].replace("Z", "+00:00"))),
         launch=dt.date.fromisoformat(data["created_at"][:10]), night=local.hour >= 22 or local.hour < 6, today=today,
-        today_count=vals[-1], sparks=sparks, streak=streak, best_streak=best, idle=idle, active7=active7,
-        stage=stage, stage_name=STAGES[stage][0], next_need=STAGES[stage + 1][1] if stage < 4 else None,
+        today_count=vals[-1], sparks=sparks, year_sparks=sum(year), active_days=active_days,
+        streak=streak, best_streak=best, idle=idle, active7=active7,
+        stage=stage, stage_name=STAGES[stage][0],
+        next_need=STAGES[stage + 1][1] if stage + 1 < len(STAGES) else None,
+        next_days=EVOLUTION_DAYS[stage + 1] if stage + 1 < len(STAGES) else None,
         xp=xp, level=level, rank=rank, floor_xp=50 * level * (level + 1), ceil_xp=50 * (level + 1) * (level + 2),
         uptime=uptime(dt.date.fromisoformat(data["created_at"][:10]), today),
         age_days=(today - dt.date.fromisoformat(data["created_at"][:10])).days,

@@ -1,4 +1,4 @@
-"""embi, an original pixel kitsune. Gains tails as it grows: 1, 3, 5, 7, then 9.
+"""embi: a soft fox spirit that grows into a nine-tailed eclipse deity.
 
 Built from shapes, shaded from the top left and outlined like hand-made pixel art. Four views (front, right, back, left)
 so the chamber can turn it around. frame(stage, view, blink=False, sway=0) -> {(x, y): "#rrggbb"}, feet on the last row.
@@ -17,8 +17,14 @@ DARK = {"hi": "#4a4a4a", "mid": "#3a3a3a", "dk": "#2c2c2c"}
 EYE, GLINT, MARK = "#050505", "#ffffff", "#3a3a3a"
 
 TAILS = [1, 3, 5, 7, 9]
-SIZE = [.62, .74, .85, .93, 1.0]
-TAIL_LEN = [15, 19, 23, 26, 29]
+SIZE = [.70, .82, .94, 1.08, 1.18]
+TAIL_LEN = [20, 26, 31, 36, 39]
+COATS = [FUR, FUR, {"hi": "#dfdfdf", "mid": "#ababab", "dk": "#777777"},
+         {"hi": "#9a9a9a", "mid": "#525252", "dk": "#303030"},
+         {"hi": "#6d6d6d", "mid": "#292929", "dk": "#141414"}]
+TAIL_COATS = [TAIL, TAIL, {"hi": "#cdcdcd", "mid": "#8d8d8d", "dk": "#626262"},
+              {"hi": "#888888", "mid": "#505050", "dk": "#303030"},
+              {"hi": "#d5d5d5", "mid": "#6b6b6b", "dk": "#353535"}]
 
 
 def _in_poly(x, y, pts):
@@ -84,7 +90,7 @@ class _Canvas:
         xs, ys = [c[0] for c in cells], [c[1] for c in cells]
         self._add(group, (min(xs), min(ys), max(xs) + 1, max(ys) + 1), lambda x, y: colour if (x, y) in cells else None)
 
-    def draw(self, floor):
+    def draw(self, floor, outline=OUT):
         grid = {}
         for li, (group, (x0, y0, x1, y1), fn) in enumerate(self.layers):
             for y in range(y0, y1 + 1):
@@ -104,11 +110,11 @@ class _Canvas:
         for (x, y) in list(grid):  # outer contour
             for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
                 if nb not in grid and nb[1] <= floor:
-                    px[nb] = OUT
+                    px[nb] = outline
         return px
 
 
-def _tail(cv, name, bx, by, ang, L, rmax, curl, pal=TAIL):
+def _tail(cv, name, bx, by, ang, L, rmax, curl, pal=TAIL, divine=False):
     """A brush-shaped tail: thick in the middle, white at the tip, curling toward `curl`."""
     a = math.radians(ang)
     dx, dy = math.cos(a), -math.sin(a)
@@ -117,10 +123,40 @@ def _tail(cv, name, bx, by, ang, L, rmax, curl, pal=TAIL):
     n = 14
     for i in range(n + 1):
         t = i / n
-        pts.append((bx + dx * L * t + px_ * L * .42 * t * t, by + dy * L * t + py_ * L * .42 * t * t,
+        pts.append((bx + dx * L * t + px_ * L * .22 * t * t, by + dy * L * t + py_ * L * .22 * t * t,
                     rmax * math.sin(math.pi * (.12 + .82 * t)) ** .8, t))
     for (x1, y1, r1, t1), (x2, y2, _, _) in zip(pts, pts[1:]):
         cv.capsule(name, x1, y1, x2, y2, max(.8, r1), WHITE if t1 >= .8 else pal)
+    if divine:
+        # Filament down each plume and a long, split flame tip.
+        x, y, _, _ = pts[-1]
+        cv.poly(name, [(x - 1, y + 1), (x + dx * 7 + px_ * 3, y + dy * 7 + py_ * 3),
+                       (x + 1, y - 1)], WHITE["hi"])
+        for i in (4, 7, 10):
+            x, y, _, _ = pts[i]
+            cv.dots(name, [(round(x), round(y))], WHITE["mid"])
+
+
+def _regalia(cv, k, cx, hy, u, side=False):
+    """A ruff becomes ceremonial armour, then an open celestial crown."""
+    if k < 2:
+        return
+    for sx in (-1, 1):
+        for j in range(k - 1):
+            yy = hy + (7 + j * 4) * u
+            cv.poly("ruff", [(cx + sx * 3 * u, yy - 2 * u),
+                             (cx + sx * (10 + k + j) * u, yy - 3 * u),
+                             (cx + sx * 5 * u, yy + 4 * u)], WHITE["mid"])
+    if k >= 3:
+        for sx in (-1, 1):
+            cv.poly("crown", [(cx + sx * 3 * u, hy - 8 * u),
+                              (cx + sx * 9 * u, hy - (20 + k) * u),
+                              (cx + sx * 7 * u, hy - 8 * u)], WHITE["hi"])
+    if k == 4:
+        # The detached central diamond reads as a third eye / crown jewel.
+        yy = hy - 17 * u
+        cv.poly("crown", [(cx, yy - 4 * u), (cx + 2 * u, yy), (cx, yy + 4 * u), (cx - 2 * u, yy)], WHITE["hi"])
+        cv.dots("face", [(round(cx), round(yy))], EYE)
 
 
 def _fan(n, lo, hi, sway):
@@ -131,103 +167,133 @@ def _fan(n, lo, hi, sway):
 
 def _side(k, blink, sway):
     u, n = SIZE[k], TAILS[k]
+    fur = COATS[k]
     cv = _Canvas()
     floor, bx = 116, 70
-    L, rmax = TAIL_LEN[k] * u * (1.05 if n > 1 else 1), 3.8 * u + .4
-    hx, hy = bx + 13 * u, floor - 31 * u
+    L, rmax = TAIL_LEN[k] * u, (3.8 if k < 3 else 3.0) * u + .4
+    hx, hy = bx + 13 * u, floor - (30 + k * 1.3) * u
     # tails behind everything, the furthest back first
     for i, a in sorted(enumerate(_fan(n, 98, 196, sway)), key=lambda p: -p[1]):
-        _tail(cv, f"tail{i}", bx - 6 * u, floor - 8 * u, a, L, rmax, 1)
+        _tail(cv, f"tail{i}", bx - 6 * u, floor - 8 * u, a, L, rmax, 1, TAIL_COATS[k], k >= 3)
     # far legs and far ear
     sock = lambda x, y, t: DARK[t] if y > floor - 5 * u else None
     cv.capsule("far", bx + 9.5 * u, floor - 12 * u, bx + 10 * u, floor - 1, 1.8 * u, FAR, sock)
     cv.poly("farear", [(hx - 4 * u, hy - 3.5 * u), (hx, hy - 4.5 * u), (hx - 3 * u, hy - 13 * u)], FAR["mid"])
     # body
-    cv.ellipse("torso", bx, floor - 9 * u, 11 * u, 9 * u)
-    cv.ellipse("torso", bx + 9 * u, floor - 17 * u, 7 * u, 12 * u,
-               paint=lambda x, y, t: WHITE[t] if x + .5 > bx + 11 * u and y < floor - 9 * u else None)
-    cv.capsule("torso", bx + 10 * u, floor - 24 * u, hx, hy, 4.2 * u,
-               paint=lambda x, y, t: WHITE[t] if x + .5 > hx - 1 * u and y > hy + 1 * u else None)
-    cv.capsule("leg", bx + 12.5 * u, floor - 12 * u, bx + 13.5 * u, floor - 1, 2 * u, FUR, sock)
+    cv.ellipse("torso", bx, floor - 9 * u, 11 * u, 9 * u, fur)
+    cv.ellipse("torso", bx + 9 * u, floor - 17 * u, 7 * u, 12 * u, fur,
+               paint=lambda x, y, t: WHITE[t] if k < 4 and x + .5 > bx + 11 * u and y < floor - 9 * u else None)
+    cv.capsule("torso", bx + 10 * u, floor - 24 * u, hx, hy, 4.2 * u, fur,
+               paint=lambda x, y, t: WHITE[t] if k < 4 and x + .5 > hx - 1 * u and y > hy + 1 * u else None)
+    cv.capsule("leg", bx + 12.5 * u, floor - 12 * u, bx + 13.5 * u, floor - 1, 2 * u, fur, sock)
     cv.ellipse("leg", bx + 15 * u, floor - .7, 3 * u, 1.3, DARK)
     cv.ellipse("hind", bx + 3 * u, floor - .7, 4.2 * u, 1.4, DARK)
     # head, cheek ruff, muzzle, ear
     cv.poly("torso", [(hx - 3 * u, hy + 1 * u), (hx - 9 * u, hy + 6 * u), (hx - 1 * u, hy + 5.5 * u)], WHITE["mid"])
-    cv.ellipse("torso", hx, hy, 6.5 * u, 5.5 * u)
-    cv.ellipse("torso", hx + 6.2 * u, hy + 1.6 * u, 4.6 * u, 2.6 * u,
-               paint=lambda x, y, t: WHITE[t] if y + .5 > hy + 1.6 * u else None)
+    cv.ellipse("torso", hx, hy, 6.5 * u, 5.5 * u, fur)
+    cv.ellipse("torso", hx + 6.2 * u, hy + 1.6 * u, 4.6 * u, 2.6 * u, fur,
+               paint=lambda x, y, t: WHITE[t] if k < 3 and y + .5 > hy + 1.6 * u else None)
     ear = [(hx - 4 * u, hy - 3 * u), (hx + 2.8 * u, hy - 4.8 * u), (hx - 1.6 * u, hy - 13.5 * u)]
-    cv.poly("ear", ear, FUR["hi"])
+    cv.poly("ear", ear, fur["hi"])
     cv.poly("ear", [(hx - 2.2 * u, hy - 4.4 * u), (hx + 1 * u, hy - 5.2 * u), (hx - 1.4 * u, hy - 10.5 * u)], DARK["mid"])
     # face
     ex, ey = round(hx + 2.4 * u), round(hy - 1.2 * u)
+    if k >= 2:
+        cv.poly("face", [(hx - u, hy - 2 * u), (hx + 6 * u, hy - 3 * u), (hx + 3 * u, hy + u)], DARK["dk"])
     if blink:
         cv.dots("face", [(ex, ey + 1), (ex + 1, ey + 1), (ex + 2, ey)], EYE)
+    elif k >= 2:
+        cv.dots("face", [(ex, ey), (ex + 1, ey), (ex + 2, ey - 1)], GLINT)
     else:
         cv.dots("face", [(ex + 1, ey), (ex + 2, ey), (ex, ey + 1), (ex + 1, ey + 1)], EYE)
         cv.dots("face", [(ex + 1, ey)], GLINT)
     cv.dots("face", [(round(hx + 10.4 * u), round(hy + .4 * u))], EYE)  # nose
     cv.dots("face", [(round(hx - 1 * u), round(hy - 4 * u) + d) for d in range(2)] + [(round(hx), round(hy - 3 * u))], MARK)
-    return cv.draw(floor)
+    _regalia(cv, k, hx - 2 * u, hy, u, side=True)
+    return cv.draw(floor, "#939393" if k >= 3 else OUT)
 
 
 def _front(k, blink, sway, back=False):
     u, n = SIZE[k], TAILS[k]
+    fur = COATS[k]
     cv = _Canvas()
     floor, cx = 116, 70
-    L, rmax = TAIL_LEN[k] * u * 1.08, 3.8 * u + .4
-    hy = floor - 28.5 * u
-    angles = _fan(n, 18, 162, sway) if n > 1 else [128 + sway]
+    L, rmax = TAIL_LEN[k] * u * 1.08, (3.8 if k < 3 else 3.0) * u + .4
+    hy = floor - (28 + k * 1.5) * u
+    angles = _fan(n, 18, 162, sway) if n > 1 else [148 + sway]
 
     def tails():
         order = sorted(enumerate(angles), key=lambda p: -abs(p[1] - 90))  # outermost first, centre on top
         for i, a in order:
             curl = 1 if a > 90 else -1
-            _tail(cv, f"tail{i}", cx, floor - 11 * u, a, L, rmax, curl)
+            length = L * (1.45 - .45 * abs(a - 90) / 72) if n > 1 else L
+            _tail(cv, f"tail{i}", cx, floor - 11 * u, a, length, rmax, curl, TAIL_COATS[k], k >= 3)
 
     if not back:
         tails()
     sock = lambda x, y, t: DARK[t] if y > floor - 5 * u else None
     bib = (lambda x, y, t: WHITE[t] if ((x + .5 - cx) / (4.6 * u)) ** 2 + ((y + .5 - (floor - 18 * u)) / (8 * u)) ** 2 <= 1 else None)
-    cv.ellipse("torso", cx, floor - 9 * u, 10 * u, 9 * u, paint=None if back else bib)
-    cv.ellipse("torso", cx, floor - 17 * u, 7 * u, 10 * u, paint=None if back else bib)
+    cv.ellipse("torso", cx, floor - 9 * u, 10 * u, 9 * u, fur, paint=None if back or k == 4 else bib)
+    cv.ellipse("torso", cx, floor - 17 * u, 7 * u, 10 * u, fur, paint=None if back or k == 4 else bib)
     for sx in (-1, 1):
         cv.ellipse("hind", cx + sx * 7.5 * u, floor - .7, 3.4 * u, 1.4, DARK)
     if not back:
         for sx in (-1, 1):
-            cv.capsule(f"leg{sx}", cx + sx * 2.4 * u, floor - 9 * u, cx + sx * 2.5 * u, floor - 1, 1.8 * u, FUR, sock)
+            cv.capsule(f"leg{sx}", cx + sx * 2.4 * u, floor - 9 * u, cx + sx * 2.5 * u, floor - 1, 1.8 * u, fur, sock)
             cv.ellipse(f"leg{sx}", cx + sx * 2.7 * u, floor - .7, 2.4 * u, 1.3, DARK)
     # cheek ruff and head
     for sx in (-1, 1):
         cv.poly("torso", [(cx + sx * 5.5 * u, hy - 1 * u), (cx + sx * 11 * u, hy + 5 * u), (cx + sx * 3 * u, hy + 5.5 * u)],
-                FUR["mid"] if back else WHITE["mid"])
-    cv.ellipse("torso", cx, hy, 7.8 * u, 6.4 * u)
+                fur["mid"] if back else WHITE["mid"])
+    # Round and wide as a cub; long and angular at the higher forms.
+    cv.ellipse("torso", cx, hy, (9.8 if k == 0 else 8.8 - k * .45) * u, (7.2 if k == 0 else 6.8 - k * .35) * u, fur)
     for sx in (-1, 1):
         ear = [(cx + sx * 7.6 * u, hy - 1.5 * u), (cx + sx * 2.4 * u, hy - 5.4 * u), (cx + sx * 7.4 * u, hy - 12.5 * u)]
-        cv.poly(f"ear{sx}", ear, FUR["hi"] if not back else FUR["mid"])
+        cv.poly(f"ear{sx}", ear, fur["hi"] if not back else fur["mid"])
         if not back:
             cv.poly(f"ear{sx}", [(cx + sx * 6.4 * u, hy - 3.6 * u), (cx + sx * 4 * u, hy - 5.2 * u), (cx + sx * 6.6 * u, hy - 10 * u)], DARK["mid"])
         else:
             cv.poly(f"ear{sx}", [(cx + sx * 7.5 * u, hy - 9 * u), (cx + sx * 6 * u, hy - 9.4 * u), (cx + sx * 7.4 * u, hy - 12.5 * u)], DARK["mid"])
     if back:
+        _regalia(cv, k, cx, hy, u)
         tails()
-        return cv.draw(floor)
-    cv.ellipse("torso", cx, hy + 2.8 * u, 3.8 * u, 2.6 * u, WHITE)
+        return cv.draw(floor, "#939393" if k >= 3 else OUT)
+    cv.ellipse("torso", cx, hy + 2.8 * u, 3.8 * u, 2.6 * u, DARK if k == 4 else WHITE)
     c = round(cx)
     ey = round(hy - .6 * u)
     for sx in (-1, 1):
         ex = round(cx + sx * 3.4 * u)
-        if blink:
+        if k >= 2:
+            cv.poly("face", [(cx + sx * 1.3 * u, hy - 1.5 * u), (cx + sx * 7 * u, hy - 3.5 * u),
+                             (cx + sx * 5 * u, hy + 2 * u), (cx + sx * 2 * u, hy + u)], DARK["dk"])
+        if k == 0 and not blink:
+            cv.ellipse("face", ex, ey + .5, 1.45, 1.7, {t: EYE for t in ("hi", "mid", "dk")})
+            cv.dots("face", [(ex - 1, ey)], GLINT)
+        elif blink:
             cv.dots("face", [(ex - 1, ey + 1), (ex, ey + 1), (ex + 1, ey + 1)], EYE)
+        elif k >= 2:
+            cv.dots("face", [(ex - sx, ey + 1), (ex, ey), (ex + sx, ey)], GLINT)
+            if k == 4:
+                cv.dots("face", [(ex+2*sx,ey-1),(ex+sx,ey+2),(ex+sx,ey+3)], GLINT)
         else:
             row0 = [ex - 1, ex] if sx < 0 else [ex, ex + 1]
             row1 = [ex, ex + 1] if sx < 0 else [ex - 1, ex]
             cv.dots("face", [(x, ey) for x in row0] + [(x, ey + 1) for x in row1], EYE)
             cv.dots("face", [(row0[0] if sx < 0 else row0[1], ey)], GLINT)
     cv.dots("face", [(c - 1, round(hy + 2 * u)), (c, round(hy + 2 * u))], EYE)  # nose
+    if k == 4:
+        for sx in (-1,1):
+            xx = round(cx+sx*2*u)
+            yy = round(hy+4*u)
+            cv.dots("face",[(xx,yy),(xx,yy+1),(xx,yy+2)],GLINT)
     mark_y = round(hy - 4.6 * u)
-    cv.dots("face", [(c - 1, mark_y + 1), (c, mark_y + 1), (c - 1, mark_y + 2), (c, mark_y + 2), (c, mark_y), (c - 1, mark_y + 3) if u > .8 else (c, mark_y + 2)], MARK)
-    return cv.draw(floor)
+    cv.dots("face", [(c - 1, mark_y + 1), (c, mark_y + 1), (c - 1, mark_y + 2), (c, mark_y + 2), (c, mark_y), (c - 1, mark_y + 3) if u > .8 else (c, mark_y + 2)], GLINT if k >= 3 else MARK)
+    _regalia(cv, k, cx, hy, u)
+    if k >= 3:
+        for j in range(3):
+            yy = round(hy + (11 + j * 3) * u)
+            cv.dots("face", [(c - 1, yy), (c, yy), (c - 2, yy + 1), (c + 1, yy + 1)], GLINT if k == 4 else DARK["dk"])
+    return cv.draw(floor, "#939393" if k >= 3 else OUT)
 
 
 def _crop(px):
@@ -249,9 +315,10 @@ def frame(stage: int, view: str, blink: bool = False, sway: int = 0) -> tuple:
     return _crop(px)
 
 
+@lru_cache(maxsize=None)
 def bounds(stage: int) -> tuple[int, int, int, int]:
     """Union box over every view, so all frames share one anchor."""
-    boxes = [frame(stage, v)[1] for v in ("front", "back", "right", "left")]
+    boxes = [frame(stage, v, sway=s)[1] for v in ("front", "back", "right", "left") for s in (-3, 0, 3)]
     return min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
 
 

@@ -12,7 +12,7 @@
   &nbsp;
   <a href="https://www.linkedin.com/in/geineldungao/"><img src="./assets/btn-linkedin.svg" height="44" alt="LinkedIn" /></a>
   &nbsp;
-  <a href="https://wolfsenberg-portfolio.vercel.app/"><img src="./assets/btn-portfolio.svg" height="44" alt="Portfolio" /></a>
+  <a href="https://www.geinel-dungao.me/"><img src="./assets/btn-portfolio.svg" height="44" alt="Portfolio" /></a>
 </p>
 
 <p align="center">
@@ -40,20 +40,43 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/04-flight-log-dark.svg" />
-    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a mission profile from Sol to Tau Ceti through the five forms of embi, a nine-tailed fox, and a 52-week culture plate of daily contributions." />
+    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: account age, the five forms of embi from Wisp to Eclipse Deity, lifetime contribution and active-day requirements, and a 52-week activity map." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
-    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: embi, an original pixel kitsune that gains tails as GitHub contributions grow, from one to nine. It turns front, right, back and left while foxfire drifts around it, beside an observation log." />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: embi evolves from a cute one-tailed Wisp into a crowned, nine-tailed Eclipse Deity. Animated tails, breathing, blinks and four viewing angles inside an evolving moonlit shrine. A still pose is used for reduced motion." />
   </picture>
 </p>
+
+<details>
+<summary>How embi evolves: from a fox spirit to an eclipse deity</summary>
+
+Both requirements must be met. An active day has at least one GitHub contribution. Growth uses lifetime activity, with no yearly reset. Hunger changes its mood, not its earned form.
+
+| Form | Tails | Lifetime contributions | Active days |
+| --- | ---: | ---: | ---: |
+| Wisp | 1 | 0 | 0 |
+| Spirit | 3 | 1,000 | 90 |
+| Guardian | 5 | 4,000 | 240 |
+| Omen | 7 | 10,000 | 500 |
+| Eclipse Deity | 9 | 25,000 | 1,000 |
+
+**Final-form appearance preview** — this does not change the live specimen above.
+
+<p align="center">
+  <img src="./assets/embi-final-form.svg" width="436" alt="Appearance preview of the final form: an animated nine-tailed Eclipse Deity with a dark mask, glowing eyes, a celestial crown and an eclipse behind its tails. This preview is separate from the live specimen." />
+</p>
+
+</details>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/06-patches-dark.svg" />
-    <img src="./assets/06-patches-light.svg" width="100%" alt="Mission patches: ten achievement patches earned from GitHub stats, with one to three inner rings for the tier." />
+    <img src="./assets/06-patches-light.svg" width="100%" alt="Sanctum seals: Forge for commits, Pact for pull requests, Oracle for reviews, Ward for issues opened, Vigil for active days and Ascension for fox forms. Three diamonds show each seal's tier, and etched segments show progress to the next." />
   </picture>
 </p>
+
+The seals are cosmetic records of GitHub activity, not certifications. They share embi's world, but do not speed up evolution.

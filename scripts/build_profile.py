@@ -41,7 +41,7 @@ def main():
     ap.add_argument("--avatar", help="local avatar file instead of downloading it")
     ap.add_argument("--out", default=os.path.join(ROOT, "assets"))
     ap.add_argument("--idle", type=int)
-    ap.add_argument("--stage", type=int)
+    ap.add_argument("--stage", type=int, choices=range(len(data.STAGES)))
     ap.add_argument("--hour", type=int)
     a = ap.parse_args()
 
@@ -66,7 +66,10 @@ def main():
         s.update(idle=a.idle, today_count=0 if a.idle else max(1, s["today_count"]), streak=0 if a.idle > 1 else s["streak"],
                  last_fed="today" if not a.idle else f"{a.idle} days ago")
     if a.stage is not None:
-        s.update(stage=a.stage, stage_name=data.STAGES[a.stage][0], next_need=data.STAGES[a.stage + 1][1] if a.stage < 4 else None)
+        s.update(stage=a.stage, stage_name=data.STAGES[a.stage][0],
+                 sparks=data.STAGES[a.stage][1], active_days=data.EVOLUTION_DAYS[a.stage],
+                 next_need=data.STAGES[a.stage + 1][1] if a.stage + 1 < len(data.STAGES) else None,
+                 next_days=data.EVOLUTION_DAYS[a.stage + 1] if a.stage + 1 < len(data.STAGES) else None)
 
     if a.avatar:
         with open(a.avatar, "rb") as f:
@@ -82,6 +85,7 @@ def main():
         out[f"04-flight-log-{theme}.svg"] = flightlog.render(s, theme)
         out[f"05-specimen-{theme}.svg"] = tama.render(s, theme)
         out[f"06-patches-{theme}.svg"] = patches.render(s, theme)
+    out["embi-final-form.svg"] = tama.render_final()
     for key, label in buttons.BUTTONS.items():
         out[f"btn-{key}.svg"] = buttons.render(label)
     out = {k: mono(v) for k, v in out.items()}
