@@ -107,7 +107,7 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     out.append(P.bitmap_text("GITHUB", T["dim"], 1.5, x0, y))
     y += 34
     met = s["met"]
-    stats = [(f"{d['repos']}", "repositories"), (f"{t['commits'] + t['private']:,}", "commits"), (f"{t['prs']:,}", "pull requests"),
+    stats = [(f"{d.get('repos_all', d['repos'])}", "repositories"), (f"{t['commits'] + t['private']:,}", "commits"), (f"{t['prs']:,}", "pull requests"),
              (f"{s['sparks']:,}", "contributions"), (f"{s['n_langs']}", "languages")]
     cw = (xr - x0) / len(stats)
     for k, (v, lab) in enumerate(stats):

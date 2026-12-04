@@ -70,7 +70,7 @@ def gql(token: str, query: str, variables: dict) -> dict:
 
 
 Q_USER = """query($login:String!){user(login:$login){
-  createdAt avatarUrl(size:400) followers{totalCount}
+  createdAt avatarUrl(size:400) followers{totalCount} allRepos:repositories(ownerAffiliations:OWNER){totalCount}
   repositoriesContributedTo(contributionTypes:[COMMIT,PULL_REQUEST,ISSUE,REPOSITORY]){totalCount}
 }}"""
 Q_REPOS = """query($login:String!,$cursor:String){user(login:$login){
@@ -156,7 +156,7 @@ def fetch(token: str, login: str, featured: list[str] | None = None) -> dict:
         "featured": meta,
         "login": login, "fetched_at": now.isoformat(), "created_at": u["createdAt"], "avatar_url": u["avatarUrl"],
         "followers": u["followers"]["totalCount"], "contributed_to": u["repositoriesContributedTo"]["totalCount"],
-        "repos": len(repos), "private_repos": sum(1 for r in repos if r.get("isPrivate")), "stars": sum(r["stargazerCount"] for r in repos),
+        "repos": len(repos), "repos_all": u["allRepos"]["totalCount"], "private_repos": sum(1 for r in repos if r.get("isPrivate")), "stars": sum(r["stargazerCount"] for r in repos),
         "languages": langs, "totals": totals, "days": dict(sorted(days.items())), "events": events, "pushes": pushes,
     }
 
