@@ -2,14 +2,10 @@ name: Rebuild profile sheets
 
 on:
   schedule:
-    - cron: "7 */2 * * *" # every 2 hours, so Kage's day, night and hunger keep up
+    - cron: "7 * * * *" # hourly, so every number and Kage's day, night and hunger keep up
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "scripts/**"
-      - "tests/**"
-      - ".github/workflows/profile.yml"
 
 permissions:
   contents: write
@@ -37,7 +33,8 @@ jobs:
       - name: Render SVGs
         run: python scripts/build_profile.py
         env:
-          # Optional: a classic PAT with read:user saved as PROFILE_TOKEN also counts private contributions.
+          # PROFILE_TOKEN (a classic PAT with the repo scope) lets the sheets count private repositories too.
+          # Without it the run sees public repositories only, and the sheets say so.
           GH_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
           GH_USER: ${{ github.repository_owner }}
 

@@ -108,7 +108,7 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     y += 34
     met = s["met"]
     stats = [(f"{d['repos']}", "repositories"), (f"{t['commits'] + t['private']:,}", "commits"), (f"{t['prs']:,}", "pull requests"),
-             (f"{s['sparks']:,}", "past year"), (f"{s['n_langs']}", "languages")]
+             (f"{s['sparks']:,}", "contributions"), (f"{s['n_langs']}", "languages")]
     cw = (xr - x0) / len(stats)
     for k, (v, lab) in enumerate(stats):
         cx = x0 + k * cw
@@ -132,6 +132,6 @@ def render(s: dict, avatar: bytes | None, theme: str) -> str:
     by = H - 44
     bar = [f'<rect x="14" y="{by}" width="{W - 28}" height="30" fill="{T["panel"]}" stroke="{T["rule"]}"/>',
            f'<text x="30" y="{by + 20}" font-size="12.5" fill="{T["dim"]}">github.com/<tspan fill="{T["fg"]}">{escape(d["login"])}</tspan></text>',
-           f'<text x="{W - 30}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">refreshed every 2 hours from the GitHub API</text>']
+           f'<text x="{W - 30}" y="{by + 20}" font-size="12.5" fill="{T["dim"]}" text-anchor="end">{"public and private repos" if s["private"] else "public repos only"}, refreshed hourly from the GitHub API</text>']
 
     return sheet(W, H, theme, 1, "personnel file", s["sync"], "".join(cam) + "".join(out) + "".join(bar))

@@ -8,7 +8,7 @@ from . import pixel as P
 from .data import STAGES, EVOLUTION_DAYS, evolution_progress, stage_for
 from .frame import THEMES, sheet
 
-W, H = 1000, 712
+W, H = 1000, 752
 GLOW = {"dark": ["#4d4d4d", "#858585", "#c2c2c2", "#ffffff"], "light": ["#bdbdbd", "#858585", "#4a4a4a", "#000000"]}
 
 
@@ -28,16 +28,17 @@ def _hud(s, T) -> str:
     lx = 62 + P.text_width(str(s["level"]), 5) + 22
     out.append(P.bitmap_text("EXP", T["dim"], 1.5, lx, 114))
     out.append(_meter(lx, 130, into / span, 30, T))
-    out.append(f'<text x="{lx}" y="160" font-size="12" fill="{T["dim"]}"><tspan fill="{T["fg"]}">{into:,}</tspan> / {span:,} to level {s["level"] + 1}</text>')
-    tiles = [("STREAK", f"{s['streak']}D"), ("BEST STREAK", f"{s['best_streak']}D"),
-             ("ACTIVE DAYS", f"{s['active_days']:,}"), ("BEST DAY", f"{s['best_day']}")]
+    out.append(f'<text x="{lx}" y="160" font-size="12" fill="{T["dim"]}"><tspan fill="{T["fg"]}">{into:,}</tspan> of {span:,} XP to level {s["level"] + 1}</text>')
+    tiles = [("STREAK", f"{s['streak']}", "DAYS IN A ROW"), ("BEST STREAK", f"{s['best_streak']}", "DAYS IN A ROW"),
+             ("ACTIVE DAYS", f"{s['active_days']:,}", "ALL TIME"), ("BEST DAY", f"{s['best_day']}", "CONTRIBUTIONS")]
     tw, gap = 104, 12
     tx = 968 - 4 * tw - 3 * gap
-    for k, (lab, val) in enumerate(tiles):
+    for k, (lab, val, unit) in enumerate(tiles):
         x = tx + k * (tw + gap)
         out.append(_frame(x, 72, tw, 92, T))
         out.append(P.bitmap_text(lab, T["dim"], 1, x + tw / 2, 88, "middle"))
-        out.append(P.bitmap_text(val, T["fg"], 3, x + tw / 2, 112, "middle"))
+        out.append(P.bitmap_text(val, T["fg"], 3, x + tw / 2, 106, "middle"))
+        out.append(P.bitmap_text(unit, T["mute"], 1, x + tw / 2, 140, "middle"))
     return "".join(out)
 
 
@@ -112,7 +113,8 @@ def _profile(s, T) -> str:
         elif got:
             status = "CLEARED " + got.strftime("%d %b %y").upper()
         else:
-            status = f"{need:,} + {EVOLUTION_DAYS[k]}D"
+            status = f"{need:,} CONTRIBUTIONS"
+            out.append(P.bitmap_text(f"{EVOLUTION_DAYS[k]} ACTIVE DAYS", T["dim"], 1, cx, top + ch + 26, "middle"))
         out.append(P.bitmap_text(status, T["fg"] if current else T["dim"], 1, cx, top + ch + 12, "middle"))
         if current:  # blinking selection cursor
             out.append(f'<g>{P.sprite(CURSOR, T["fg"], 3, cx - 7.5, top - 16)}'
@@ -121,25 +123,31 @@ def _profile(s, T) -> str:
             ax = x + cw + gap / 2 - 4
             out.append(P.sprite(CHEVRON, T["fg"] if k < s["stage"] else T["rule"], 2, ax - 2, top + ch / 2 - 7))
 
-    # experience to the next form, then the route map
-    ey = top + ch + 46
+    # the next form needs both gates; a finished gate says so instead of overshooting
+    ey = top + ch + 56
     nxt, nd = s["next_need"], s["next_days"]
-    out.append(P.bitmap_text("EXP TO NEXT FORM" if nxt else "MAX FORM", T["dim"], 1.5, 32, ey))
-    bars = [("CONTRIB", s["sparks"] / nxt if nxt else 1, f"{s['sparks']:,}/{nxt:,}" if nxt else f"{s['sparks']:,}"),
-            ("ACTIVE", s["active_days"] / nd if nd else 1, f"{s['active_days']}/{nd}" if nd else f"{s['active_days']}")]
-    for j, (lab, frac, val) in enumerate(bars):
-        bx = 230 + j * 380
-        out.append(P.bitmap_text(lab, T["fg"], 1.5, bx, ey))
-        out.append(_meter(bx + 76, ey - 1, frac, 24, T))
-        out.append(f'<text x="{bx + 76 + 24 * 8 + 8}" y="{ey + 9}" font-size="12" fill="{T["fg"]}">{val}</text>')
-
+    if not nxt:
+        out.append(P.bitmap_text("FINAL FORM REACHED", T["fg"], 1.5, 32, ey))
+        return "".join(out)
+    out.append(P.bitmap_text("NEXT FORM", T["dim"], 1.5, 32, ey))
+    out.append(P.bitmap_text(f"FORM 0{s['stage'] + 2}", T["fg"], 2, 32, ey + 18))
+    out.append(f'<text x="32" y="{ey + 52}" font-size="11" fill="{T["dim"]}">needs both bars full</text>')
+    gates = [("CONTRIBUTIONS", s["sparks"], nxt), ("ACTIVE DAYS", s["active_days"], nd)]
+    for j, (lab, have, need) in enumerate(gates):
+        gy = ey + j * 30
+        done = have >= need
+        out.append(P.bitmap_text(lab, T["fg"] if not done else T["dim"], 1.5, 230, gy))
+        out.append(_meter(380, gy - 1, have / need, 40, T))
+        out.append(f'<text x="{380 + 40 * 8 + 10}" y="{gy + 9}" font-size="12" fill="{T["fg"]}">{min(have, need):,} / {need:,}</text>')
+        note = "DONE" if done else f"{need - have:,} TO GO"
+        out.append(P.bitmap_text(note, T["fg"] if done else T["dim"], 1.5, 968, gy, "end"))
     return "".join(out)
 
 
 def _plate(s, T, glow) -> str:
-    x0, y0, dx, dy = 70, 538, 17, 15
-    out = [P.bitmap_text("ACTIVITY", T["fg"], 2, 32, 500),
-           P.bitmap_text("LAST 52 WEEKS", T["dim"], 1.5, 968, 503, "end")]
+    x0, y0, dx, dy = 70, 578, 17, 15
+    out = [P.bitmap_text("ACTIVITY", T["fg"], 2, 32, 540),
+           P.bitmap_text("LAST 52 WEEKS", T["dim"], 1.5, 968, 543, "end")]
     for d, lab in enumerate("SMTWTFS"):
         out.append(P.bitmap_text(lab, T["dim"], 1, x0 - 18, y0 + d * dy + 2))
     vals = sorted(v for col in s["weeks"] for v in col if v)

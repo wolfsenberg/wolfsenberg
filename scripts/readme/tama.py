@@ -167,14 +167,15 @@ def _log(s: dict, n: dict, T: dict) -> str:
     nxt = s["next_need"]
     nd = s["next_days"]
     out.append(f'<text x="{x0}" y="138" font-size="14" fill="{T["fg"]}">{s["stage_name"].title()} / form {s["stage"]+1} of {len(STAGES)}</text>')
-    vitals = [("LIFETIME", s["sparks"] / nxt if nxt else 1, f"{s['sparks']:,}/{nxt:,}" if nxt else f"{s['sparks']:,}"),
-              ("ACTIVE DAYS", s["active_days"] / nd if nd else 1, f"{s['active_days']:,}/{nd:,}" if nd else f"{s['active_days']:,}")]
+    gate = lambda have, need: (f"{have:,}" if not need else f"{need:,} of {need:,}, done" if have >= need else f"{have:,} of {need:,}")
+    vitals = [("CONTRIBS", s["sparks"] / nxt if nxt else 1, gate(s["sparks"], nxt)),
+              ("ACTIVE DAYS", s["active_days"] / nd if nd else 1, gate(s["active_days"], nd))]
     for k, (lab, frac, val) in enumerate(vitals):
         yy = 158 + k * 28
         out.append(P.bitmap_text(lab,T["dim"],1.5,x0,yy+1))
         out.append(_bar(x0+106,yy,frac,T,20))
         out.append(f'<text x="{x0+298}" y="{yy+11}" font-size="12" fill="{T["fg"]}">{val}</text>')
-    out.append(f'<text x="{x0}" y="232" font-size="12" fill="{T["dim"]}">Hunger {n["hunger"]}/4   Mood {n["happy"]}/4   Growth {evolution_progress(s["sparks"],s["active_days"]):.0%}</text>')
+    out.append(f'<text x="{x0}" y="232" font-size="12" fill="{T["dim"]}">Fed {n["hunger"]}/4  ·  Mood {n["happy"]}/4  ·  {"evolves when both bars fill" if nxt else "final form"}</text>')
 
     # ledger: every form, with the day it was earned or what it still needs
     ly = 278
@@ -190,9 +191,11 @@ def _log(s: dict, n: dict, T: dict) -> str:
         if got:
             right = got.strftime("%d %b %Y").upper()
         elif k == s["stage"] + 1:
-            right = f"{s['sparks']:,}/{need:,}   {s['active_days']}/{EVOLUTION_DAYS[k]} days"
+            left = [f"{need - s['sparks']:,} contributions" if s["sparks"] < need else "",
+                    f"{EVOLUTION_DAYS[k] - s['active_days']} active days" if s["active_days"] < EVOLUTION_DAYS[k] else ""]
+            right = " and ".join(x for x in left if x) + " to go"
         else:
-            right = f"{need:,} + {EVOLUTION_DAYS[k]} days"
+            right = f"needs {need:,} contributions, {EVOLUTION_DAYS[k]} active days"
         out.append(f'<text x="{x0 + 452}" y="{yy}" font-size="12" fill="{ink}" text-anchor="end">{right}</text>')
         out.append(f'<rect x="{x0}" y="{yy + 8}" width="452" height="1" fill="{T["faint"]}"/>')
     days = s["data"]["days"]

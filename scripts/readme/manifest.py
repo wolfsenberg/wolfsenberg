@@ -66,7 +66,7 @@ def render(s: dict, theme: str) -> str:
     # every language in my repositories, ranked by bytes of code; redrawn from the API on each build
     ly = max(table_end, oy) + 40
     out.append(f'<rect x="{x0}" y="{ly - 18}" width="{1000 - 2*x0}" height="1" fill="{T["rule"]}"/>')
-    out.append(P.bitmap_text("LANGUAGES, RANKED BY CODE IN MY REPOSITORIES", T["dim"], 1.5, x0, ly))
+    out.append(P.bitmap_text("LANGUAGES, RANKED BY CODE IN MY " + ("REPOSITORIES" if s["private"] else "PUBLIC REPOSITORIES"), T["dim"], 1.5, x0, ly))
     out.append(P.bitmap_text(f"{len(s['all_langs'])} IN USE", T["dim"], 1.5, 1000 - x0, ly, "end"))
     langs = s["all_langs"]
     cols = 4

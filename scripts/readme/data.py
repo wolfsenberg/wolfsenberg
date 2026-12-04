@@ -76,7 +76,7 @@ Q_USER = """query($login:String!){user(login:$login){
 Q_REPOS = """query($login:String!,$cursor:String){user(login:$login){
   repositories(ownerAffiliations:OWNER,isFork:false,first:100,after:$cursor){
     pageInfo{hasNextPage endCursor}
-    nodes{stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}
+    nodes{isPrivate stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}
   }}}"""
 Q_YEAR = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){
   contributionsCollection(from:$from,to:$to){
@@ -144,7 +144,7 @@ def fetch(token: str, login: str, featured: list[str] | None = None) -> dict:
         "featured": meta,
         "login": login, "fetched_at": now.isoformat(), "created_at": u["createdAt"], "avatar_url": u["avatarUrl"],
         "followers": u["followers"]["totalCount"], "contributed_to": u["repositoriesContributedTo"]["totalCount"],
-        "repos": len(repos), "stars": sum(r["stargazerCount"] for r in repos),
+        "repos": len(repos), "private_repos": sum(1 for r in repos if r.get("isPrivate")), "stars": sum(r["stargazerCount"] for r in repos),
         "languages": langs, "totals": totals, "days": dict(sorted(days.items())), "events": events,
     }
 
@@ -294,5 +294,6 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
         best_day=max(year) if year else 0, weeks=weeks, recent_pr=recent_pr,
         last_fed="today" if vals[-1] > 0 else (f"{idle} days ago" if idle < 999 else "never"),
         feed=activity(data.get("events", []), now),
+        private=bool(data.get("private_repos") or data["totals"].get("private")),
         latest_repo=(sorted(data.get("events", []), key=lambda e: e["at"])[-1]["repo"] if data.get("events") else None),
     )
