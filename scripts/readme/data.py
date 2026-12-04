@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import http.client
 import json
 import math
 import time
@@ -10,7 +11,7 @@ import urllib.request
 
 PHT = dt.timezone(dt.timedelta(hours=8), "PHT")
 
-STAGES = [("egg", 0), ("hatchling", 50), ("fledgling", 200), ("firebird", 450), ("phoenix", 900)]
+STAGES = [("egg", 0), ("hatchling", 50), ("whelp", 200), ("drake", 450), ("elder", 900)]
 RANKS = [(1, "novice"), (5, "apprentice"), (10, "adept"), (15, "artificer"), (20, "technomancer"),
          (30, "archmage"), (40, "mythic"), (50, "ascendant")]
 
@@ -24,7 +25,7 @@ def _req(url: str, token: str, body: dict | None = None):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return r.read()
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, TimeoutError, http.client.IncompleteRead):
             if attempt == 2:
                 raise
             time.sleep(5 * (attempt + 1))
@@ -54,7 +55,7 @@ Q_YEAR = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$logi
   }}}"""
 
 
-def fetch(token: str, login: str) -> dict:
+def fetch(token: str, login: str, featured: list[str] | None = None) -> dict:
     u = gql(token, Q_USER, {"login": login})["user"]
     repos, cursor = [], None
     while True:
@@ -99,7 +100,17 @@ def fetch(token: str, login: str) -> dict:
     except Exception as ex:  # the feed is garnish; never fail the build over it
         print("events unavailable:", ex)
 
+    meta = {}
+    for name in featured or []:  # the pinned projects: live stars, forks, language and last push
+        try:
+            r = json.loads(_req(f"https://api.github.com/repos/{login}/{name}", token))
+            meta[name] = dict(stars=r["stargazers_count"], forks=r["forks_count"], language=r.get("language"),
+                              pushed_at=r["pushed_at"], visibility=r.get("visibility", "public"), url=r["html_url"])
+        except Exception as ex:
+            print("repo unavailable:", name, ex)
+
     return {
+        "featured": meta,
         "login": login, "fetched_at": now.isoformat(), "created_at": u["createdAt"], "avatar_url": u["avatarUrl"],
         "followers": u["followers"]["totalCount"], "contributed_to": u["repositoriesContributedTo"]["totalCount"],
         "repos": len(repos), "stars": sum(r["stargazerCount"] for r in repos),
@@ -242,6 +253,7 @@ def derive(data: dict, now: dt.datetime | None = None) -> dict:
         uptime=uptime(dt.date.fromisoformat(data["created_at"][:10]), today),
         age_days=(today - dt.date.fromisoformat(data["created_at"][:10])).days,
         langs=[(n, v["color"], v["size"] / total) for n, v in langs[:5]], n_langs=len(langs),
+        all_langs=[(n, v["size"] / total) for n, v in langs], featured=data.get("featured", {}),
         weekend=sum(days[d] for d in dates[-365:] if dt.date.fromisoformat(d).weekday() >= 5),
         best_day=max(year) if year else 0, weeks=weeks, recent_pr=recent_pr,
         last_fed="today" if vals[-1] > 0 else (f"{idle} days ago" if idle < 999 else "never"),

@@ -1,17 +1,15 @@
-"""Sheet 05: the specimen chamber. embi lives in a lab chamber, grows with every spark, and is measured as it does."""
+"""Sheet 05: the specimen chamber. embi, a pixel dragon, grows with every contribution and is measured as it does."""
 from __future__ import annotations
 
 import datetime as dt
 import random
 from xml.sax.saxutils import escape
 
+from . import dragon as DR
 from . import pixel as P
 from .data import STAGES
 from .frame import THEMES, sheet
 
-# embi's colours: warm against the chamber's cold glass
-BODY, SHADE, OUTLINE, ACCENT, EYE = "#ffe7c2", "#ffc98a", "#2a1830", "#ff7a3d", "#2a1830"
-BLUSH, BEAK, GLINT = "#ff9db5", "#ff9a2a", "#ffffff"
 AMBER = ["#ffcf7a", "#ffb547", "#ff8a2a"]
 CM = 10  # chamber pixels per centimetre on the ruler
 
@@ -35,50 +33,19 @@ def needs(s: dict) -> dict:
     return dict(ashes=ashes, hunger=hunger, happy=happy, poop=poop, sick=sick, status=status)
 
 
-def scale_for(sparks: int) -> float:
-    """Pixel size grows with the year's sparks: 4 for a fresh egg, 10 for a phoenix."""
-    return round(4 + 6 * min(1, sparks / STAGES[-1][1]), 2)
-
-
 def stage_for(sparks: int) -> int:
     return max(k for k, (_, need) in enumerate(STAGES) if sparks >= need)
 
 
+def scale_for(sparks: int) -> int:
+    """Whole-pixel scale: the sprite grows with its stage and, inside a stage, with the year's sparks."""
+    w, h = DR.size(stage_for(sparks))
+    target = 80 + 170 * min(1, sparks / STAGES[-1][1])
+    return max(3, min(int(340 / w), round(target / h)))
+
+
 def height_px(sparks: int) -> float:
-    return P.size(P.PET[P.PET_ORDER[stage_for(sparks)]])[1] * scale_for(sparks)
-
-
-def colourise(rows: list[str]) -> dict:
-    """Outline sprite -> filled colour sprite: flood-fill the outside, everything enclosed becomes body."""
-    w, h = P.size(rows)
-    cell = lambda x, y: rows[y][x] if x < len(rows[y]) else "."
-    outside, stack = set(), [(x, y) for x in range(-1, w + 1) for y in (-1, h)] + [(x, y) for y in range(h) for x in (-1, w)]
-    while stack:
-        x, y = stack.pop()
-        if (x, y) in outside or not (-1 <= x <= w and -1 <= y <= h):
-            continue
-        if 0 <= x < w and 0 <= y < h and cell(x, y) != ".":
-            continue
-        outside.add((x, y))
-        stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
-    px = {}
-    for y in range(h):
-        for x in range(w):
-            c = cell(x, y)
-            if c == "e":  # kawaii eyes: a glint in the top-left pixel
-                glint = cell(x - 1, y) != "e" and (y == 0 or cell(x, y - 1) != "e")
-                px[(x, y)] = GLINT if glint else EYE
-            elif c == "#":
-                px[(x, y)] = OUTLINE
-            elif c == "c":
-                px[(x, y)] = BLUSH
-            elif c == "b":
-                px[(x, y)] = BEAK
-            elif c == "o":
-                px[(x, y)] = ACCENT
-            elif (x, y) not in outside:
-                px[(x, y)] = SHADE if y > h * .62 else BODY
-    return px
+    return DR.size(stage_for(sparks))[1] * scale_for(sparks)
 
 
 def _rects(px, sc, ox, oy):
@@ -121,28 +88,30 @@ def _chamber(s: dict, n: dict, T: dict) -> str:
         rnd2 = random.Random(11)
         ash = {(gx, gy): rnd2.choice(["#3d3d48", "#4b4b57", "#5c5c6a", "#2d2d36"]) for gy in range(-3, 1) for gx in range(-12, 13) if (gx / 12) ** 2 + ((gy - 1) / 4) ** 2 <= 1}
         out.append(_rects(ash, 5, cx, floor - 3))
-        egg = colourise(P.PET["egg"])
-        out.append(f'<g>{_rects(egg, 4, cx - 32, floor - 66)}<animate attributeName="opacity" values=".55;1;.55" dur="2.6s" repeatCount="indefinite"/></g>')
+        egg = DR.sprite(0)
+        ew, eh = DR.size(0)
+        out.append(f'<g>{_rects(egg, 4, cx - ew * 2, floor - eh * 4 - 2)}<animate attributeName="opacity" values=".55;1;.55" dur="2.6s" repeatCount="indefinite"/></g>')
         out.append(f'<circle cx="{cx}" cy="{floor - 30}" r="60" fill="url(#ember)"/>')
         height = height_px(0)
     else:
         sc = scale_for(s["sparks"])
-        rows = P.PET[P.PET_ORDER[s["stage"]]]
-        pw, ph = P.size(rows)
+        st = s["stage"]
+        pw, ph = DR.size(st)
         top = floor - ph * sc
         height = ph * sc
         out.append(f'<ellipse cx="{cx}" cy="{floor + 1}" rx="{pw * sc * .45:.0f}" ry="5" fill="#000" opacity=".35" shape-rendering="geometricPrecision"/>')
-        normal = _rects(colourise(rows), sc, -pw * sc / 2, 0)
+        normal = _rects(DR.sprite(st), sc, -pw * sc / 2, 0)
         if s["night"]:
-            out.append(f'<g transform="translate({cx:.0f} {top:.0f})">{_rects(colourise(P.sleeping(rows)), sc, -pw * sc / 2, 0)}</g>')
+            out.append(f'<g transform="translate({cx:.0f} {top:.0f})">{_rects(DR.sprite(st, closed=True), sc, -pw * sc / 2, 0)}</g>')
             out += [f'<g opacity="0">{P.bitmap_text("Z", "#c9cde0", 2 + k % 2, 0, 0)}<animateMotion path="M{cx + pw*sc/2:.0f},{top + 10:.0f} l18,-34" dur="3s" begin="{k}s" repeatCount="indefinite"/>'
                     f'<animate attributeName="opacity" values="0;1;1;0" dur="3s" begin="{k}s" repeatCount="indefinite"/></g>' for k in range(3)]
         else:
-            closed = _rects(colourise(P.blink(rows)), sc, -pw * sc / 2, 0)
-            steps = [0, 10, 20, 30, 40, 30, 20, 10, 0, -10, -20, -30, -40, -30, -20, -10]
+            closed = _rects(DR.sprite(st, closed=True), sc, -pw * sc / 2, 0)
+            amp = max(0, min(40, (360 - pw * sc) / 2))
+            steps = [round(amp * v / 4) for v in (0, 1, 2, 3, 4, 3, 2, 1, 0, -1, -2, -3, -4, -3, -2, -1)]
             flips = [1 if steps[(k + 1) % len(steps)] >= steps[k] else -1 for k in range(len(steps))]
             dur = len(steps) * .55
-            walk = ";".join(f"{v} {(-6 if k % 2 else 0)}" for k, v in enumerate(steps))
+            walk = ";".join(f"{v} {(-sc if k % 2 else 0)}" for k, v in enumerate(steps))
             flip = ";".join(f"{f} 1" for f in flips)
             out.append(f'<g transform="translate({cx:.0f} {top:.0f})"><g>'
                        f'<animateTransform attributeName="transform" type="translate" values="{walk}" dur="{dur:.1f}s" calcMode="discrete" repeatCount="indefinite"/>'

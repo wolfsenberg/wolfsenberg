@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from . import dragon as DR
 from . import pixel as P
 from .data import STAGES
 from .frame import THEMES, sheet
@@ -59,10 +60,11 @@ def _profile(s, T) -> str:
         reached = k <= s["stage"]
         out.append(f'<rect x="{x - 4:.0f}" y="{y - 4:.0f}" width="8" height="8" fill="{T["orange"] if reached else T["bg"]}" stroke="{T["orange"] if reached else T["dim"]}"/>')
         out.append(f'<rect x="{x:.0f}" y="{y + 8:.0f}" width="1" height="{330 - y - 8:.0f}" fill="{T["faint"]}"/>')
-        rows = P.PET[P.PET_ORDER[k]]
-        w_, h_ = P.size(rows)
-        col = T["fg"] if reached else T["faint"]
-        out.append(P.sprite(rows, {"#": col, "o": T["dim"] if reached else col, "e": col, "b": col, "c": T["dim"] if reached else col}, 2, x - w_, y - 14 - h_ * 2))
+        w_, h_ = DR.size(k)
+        sc = 1.5 if k < 3 else 1
+        px = DR.sprite(k)
+        pal = {c: c for c in set(px.values())} if reached else {c: T["faint"] for c in set(px.values())}
+        out.append(P.rects(px, pal, sc, x - w_ * sc / 2, y - 12 - h_ * sc))
         out.append(P.bitmap_text(name if reached else "???", T["fg"] if reached else T["dim"], 1.5, x, 340, "middle"))
         out.append(f'<text x="{x:.0f}" y="{368}" font-size="11" fill="{T["dim"]}" text-anchor="middle">{need} sparks</text>')
     if cur < 1:

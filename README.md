@@ -2,30 +2,30 @@
   <a href="https://github.com/wolfsenberg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./assets/01-crew-file-dark.svg" />
-      <img src="./assets/01-crew-file-light.svg" width="100%" alt="Crew file: Geinel Dungao, full-stack developer working across web apps and connected hardware. IT student at the Polytechnic University of the Philippines, web and IoT intern at Cornersteel Systems Corporation, technical project manager at AWS SBG PUP. Contact geineldungao012@gmail.com. Shown beside an ASCII portrait with live GitHub telemetry." />
+      <img src="./assets/01-crew-file-light.svg" width="100%" alt="Personnel file: Geinel Dungao, Robotics Software Engineer and Full Stack Developer. IT Student at the Polytechnic University of the Philippines, 2x Claude Certified. CTO at Seekers Guild, Robotics Software Engineer at Cornersteel Systems Corporation, Full Stack Developer at iSkolar, Creatives at AWSUG e:Novators PH. Contact geineldungao012@gmail.com. Shown beside an ASCII portrait with live GitHub numbers." />
     </picture>
   </a>
 </p>
 
 <p align="center">
-  <a href="mailto:geineldungao012@gmail.com"><img src="./assets/btn-contact.svg" height="40" alt="Email" /></a>
+  <a href="mailto:geineldungao012@gmail.com"><img src="./assets/btn-contact.svg" height="44" alt="Contact me" /></a>
   &nbsp;
-  <a href="https://www.linkedin.com/in/geineldungao/"><img src="./assets/btn-linkedin.svg" height="40" alt="LinkedIn" /></a>
+  <a href="https://www.linkedin.com/in/geineldungao/"><img src="./assets/btn-linkedin.svg" height="44" alt="LinkedIn" /></a>
   &nbsp;
-  <a href="https://wolfsenberg-portfolio.vercel.app/"><img src="./assets/btn-portfolio.svg" height="40" alt="Portfolio" /></a>
+  <a href="https://wolfsenberg-portfolio.vercel.app/"><img src="./assets/btn-portfolio.svg" height="44" alt="Portfolio" /></a>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/02-tech-stack-dark.svg" />
-    <img src="./assets/02-tech-stack-light.svg" width="100%" alt="Tech stack: TypeScript, JavaScript, PHP, Rust, Java, Python, C++; React, Next.js, Vue, Laravel, Node.js, Express, FastAPI, Flask, Tailwind; MySQL, MongoDB, Firebase, Supabase, TensorFlow; AWS, Google Cloud, Vercel, Docker; Arduino and MQTT; Photoshop, Premiere Pro, After Effects." />
+    <img src="./assets/02-tech-stack-light.svg" width="100%" alt="Tech stack: TypeScript, JavaScript, PHP, Rust, Java, Python, C++; React, Next.js, Vue, Laravel, Node.js, Express, FastAPI, Flask, Tailwind; MySQL, MongoDB, Firebase, Supabase, TensorFlow; AWS, Google Cloud, Vercel, Docker; Arduino and MQTT; Photoshop, Premiere Pro, After Effects. Followed by every language in my repositories, ranked by code." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/03-selected-work-dark.svg" />
-    <img src="./assets/03-selected-work-light.svg" width="100%" alt="Selected work: LINGAP, donation transparency; SurroundSense, an Arduino and Python LiDAR mapping prototype; SaloMed, healthcare savings and remittance." />
+    <img src="./assets/03-selected-work-light.svg" width="100%" alt="Selected work, three public repositories with live stars, forks and last push: LINGAP, donation transparency; SurroundSense, an Arduino and Python LiDAR mapping prototype; SaloMed, healthcare savings and remittance." />
   </picture>
 </p>
 
@@ -40,14 +40,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/04-flight-log-dark.svg" />
-    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a mission profile from Sol to Tau Ceti through embi's five stages, and a 52-week culture plate of daily contributions." />
+    <img src="./assets/04-flight-log-light.svg" width="100%" alt="Flight log: mission elapsed time since the account was created, a mission profile from Sol to Tau Ceti through the five stages of embi, a pixel dragon, and a 52-week culture plate of daily contributions." />
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
-    <img src="./assets/05-specimen-light.svg" width="100%" alt="Specimen chamber: embi, a pixel pet that grows with GitHub contributions, measured in centimetres beside an observation log." />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Specimen chamber: embi, an original pixel dragon that grows with GitHub contributions, measured in centimetres beside an observation log." />
   </picture>
 </p>
 

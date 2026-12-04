@@ -52,7 +52,7 @@ def main():
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if not token:
             sys.exit("set GH_TOKEN, or pass --data snapshot.json")
-        snap = data.fetch(token, os.environ.get("GH_USER", "wolfsenberg"))
+        snap = data.fetch(token, os.environ.get("GH_USER", "wolfsenberg"), [p[1] for p in work.PROJECTS])
         if a.dump:
             with open(a.dump, "w", encoding="utf-8") as f:
                 json.dump(snap, f)
@@ -92,7 +92,7 @@ def main():
     for name, svg in out.items():
         with open(os.path.join(a.out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(svg)
-    print(f"embi: {s['stage_name']}, idle {s['idle']}d, sparks {s['sparks']}, lv {s['level']} {s['rank']}, {len(s['feed'])} feed lines")
+    print(f"embi: {s['stage_name']}, idle {s['idle']}d, sparks {s['sparks']}, lv {s['level']}, {len(s['feed'])} feed lines")
 
 
 if __name__ == "__main__":
