@@ -8,11 +8,9 @@
 </p>
 
 <p align="center">
-  <a href="mailto:geineldungao012@gmail.com"><img src="./assets/btn-contact.svg" height="44" alt="Contact me" /></a>
-  &nbsp;
-  <a href="https://www.linkedin.com/in/geineldungao/"><img src="./assets/btn-linkedin.svg" height="44" alt="LinkedIn" /></a>
-  &nbsp;
-  <a href="https://www.geinel-dungao.me/"><img src="./assets/btn-portfolio.svg" height="44" alt="Portfolio" /></a>
+  <a href="mailto:geineldungao012@gmail.com"><img src="./assets/btn-contact.svg" width="22.75%" alt="Contact me" /></a>
+  <a href="https://www.linkedin.com/in/geineldungao/"><img src="./assets/btn-linkedin.svg" width="19.75%" alt="LinkedIn" /></a>
+  <a href="https://www.geinel-dungao.me/"><img src="./assets/btn-portfolio.svg" width="21.25%" alt="Portfolio" /></a>
 </p>
 
 <p align="center">
