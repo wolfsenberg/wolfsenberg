@@ -56,17 +56,25 @@ def _rects(px, sc, ox, oy):
 
 
 # ── Kage's mind ────────────────────────────────────────────────────────────────────────────────
-# Every hourly build writes Kage a fresh routine from its mood: what it does, for how long, where it
-# looks, when it blinks. The tails, the breath and the routine run on different clocks, so the whole
-# never visibly repeats.
+# Every hourly build writes Kage a fresh routine from its mood: what it does, where it looks, when it
+# blinks, licks, kneads or walks. Each tail, each ear and the breath also run on their own clocks,
+# so the whole never visibly repeats.
 LOOP = 96.0
 EASE = "cubic-bezier(.45,0,.55,1)"
 TEMPER = {  # behaviour weights per temperament
-    "playful": dict(idle=2, glance=2, hop=3, swish=3, pace=2, turn=1, slowblink=1, stretch=1),
-    "content": dict(idle=4, glance=2, hop=1, swish=1, pace=1, turn=1, slowblink=3, stretch=1),
-    "curious": dict(idle=2, glance=4, hop=1, swish=1, pace=2, turn=2, slowblink=1, stretch=1),
-    "restless": dict(idle=1, glance=3, hop=0, swish=2, pace=4, turn=2, slowblink=0, stretch=1),
+    "playful": dict(idle=2, glance=2, hop=3, swish=3, pace=2, turn=1, slowblink=1, stretch=1, lick=2, knead=1, tilt=2),
+    "content": dict(idle=4, glance=2, hop=1, swish=1, pace=1, turn=1, slowblink=3, stretch=1, lick=2, knead=3, tilt=1),
+    "curious": dict(idle=2, glance=4, hop=1, swish=1, pace=2, turn=2, slowblink=1, stretch=1, lick=1, knead=1, tilt=4),
+    "restless": dict(idle=1, glance=3, hop=0, swish=2, pace=4, turn=2, slowblink=0, stretch=1, lick=1, knead=0, tilt=1),
 }
+TONGUE = {"front": {(-1, 0): "#8c8c8c", (0, 0): "#6b6b6b", (1, 0): "#8c8c8c", (-1, 1): "#7d7d7d",
+                    (0, 1): "#3e3e3e", (1, 1): "#7d7d7d", (-1, 2): "#666666", (0, 2): "#7d7d7d", (1, 2): "#666666",
+                    (0, 3): "#555555", (-2, 0): "#060606", (2, 0): "#060606", (-2, 1): "#060606", (2, 1): "#060606",
+                    (-2, 2): "#060606", (2, 2): "#060606", (-1, 3): "#060606", (1, 3): "#060606", (0, 4): "#060606"},
+          "right": {(0, 0): "#8c8c8c", (1, 0): "#7d7d7d", (0, 1): "#7d7d7d", (1, 1): "#666666", (1, 2): "#555555",
+                    (2, 0): "#060606", (2, 1): "#060606", (-1, 1): "#060606", (0, 2): "#060606", (2, 2): "#060606",
+                    (1, 3): "#060606"}}
+TONGUE["left"] = {(-x, y): c for (x, y), c in TONGUE["right"].items()}
 
 
 def temperament(s: dict, n: dict) -> str:
@@ -82,22 +90,31 @@ def temperament(s: dict, n: dict) -> str:
 
 
 class _Mind:
-    """Writes one loop of behaviour: pose segments, a walk track, a hop/stretch track and tail energy."""
+    """Writes one loop of behaviour as keyframe tracks for every moving part."""
 
     def __init__(self, rnd: random.Random, roam: float):
         self.r, self.roam = rnd, roam
         self.t, self.x, self.view = 0.0, 0.0, "front"
-        self.poses = []            # (t, view, blink)
-        self.walk = [(0.0, 0.0)]   # (t, x)
-        self.body = []             # (t, dy, sy); rest is (0, 1)
-        self.tail = []             # (t, amplitude in degrees, half period in seconds)
+        self.poses = []                       # (t, view, blink)
+        self.walk = [(0.0, 0.0)]              # (t, x)
+        self.body = []                        # (t, dy, sy)
+        self.tail = []                        # (t, amplitude, half period)
+        self.head = [(0.0, 0.0)]              # (t, tilt in degrees)
+        self.tongue = [(0.0, 0)]              # (t, out?)
+        self.lick = [(0.0, 0.0)]              # (t, dy in sprite pixels)
+        self.stride = [(0.0, 0.0)]            # (t, near-leg swing in degrees)
+        self.knead = {-1: [(0.0, 0.0)], 1: [(0.0, 0.0)]}  # front paws lifting
 
+    # primitives
     def pose(self, view, blink=False):
         self.view = view
         self.poses.append((self.t, view, blink))
 
     def wag(self, amp, half):
         self.tail.append((self.t, amp, half))
+
+    def tilt(self, deg, d=.35):
+        self.head += [(self.t, self.head[-1][1]), (self.t + d, deg)]
 
     def hold(self, d, blinks=True):
         """Stay put, blinking now and then like something awake."""
@@ -119,6 +136,7 @@ class _Mind:
     def face(self, view):
         if view == self.view:
             return
+        self.tilt(0, .2)
         if {view, self.view} == {"left", "right"}:  # turning through the front reads as a head turn
             self.pose("front")
             self.t += .14
@@ -134,45 +152,87 @@ class _Mind:
         self.wag(5, .45)
         self.walk += [(self.t, self.x), (self.t + d, x)]
         steps = max(2, int(d / .28))
-        for k in range(steps):  # a small bob on every step
+        self.stride.append((self.t, 0))
+        for k in range(steps):  # legs swing and the body bobs on every step
             t0 = self.t + k * d / steps
             self.body += [(t0, 0, 1), (t0 + d / steps / 2, -2, 1.01)]
+            self.stride.append((t0 + d / steps / 2, 20 if k % 2 == 0 else -20))
         self.body.append((self.t + d, 0, 1))
+        self.stride.append((self.t + d, 0))
         self.t += d
         self.x = x
 
     def hop(self):
         t = self.t
         self.body += [(t, 0, 1), (t + .14, 1, .9), (t + .34, -11, 1.06), (t + .56, 0, .93), (t + .74, 0, 1)]
+        self.tilt(-6, .3)
         self.t += .8
+        self.tilt(0, .3)
 
     def stretch(self):
         t = self.t
         self.body += [(t, 0, 1), (t + .6, 2, .9), (t + 1.1, 2, .9), (t + 1.6, -1, 1.05), (t + 2.2, 0, 1)]
-        self.t += 2.3
+        self.tilt(-8, .6)
+        self.t += 1.6
+        self.tilt(0, .6)
+        self.t += .7
 
+    def tongue_out(self, d, licks=0, pant=False):
+        t = self.t
+        self.tongue += [(t, 1), (t + d, 0)]
+        if licks:
+            for k in range(licks):  # flicks up over the nose
+                t0 = t + .15 + k * .42
+                self.lick += [(t0, 0), (t0 + .12, -2.2), (t0 + .3, 0)]
+        if pant:
+            k = 0
+            while t + .2 + k * .2 < t + d - .2:
+                self.lick.append((t + .2 + k * .2, .8 if k % 2 == 0 else 0))
+                k += 1
+            self.lick.append((t + d - .1, 0))
+
+    # behaviours
     def act(self, what):
         r = self.r
         if what == "idle":
             self.face("front")
             self.wag(r.uniform(2, 3.5), r.uniform(1.4, 2))
-            self.hold(r.uniform(3, 6.5))
+            self.pose("front")
+            end = self.t + r.uniform(3, 6.5)
+            while self.t < end - 1:  # small, unprompted head movements
+                self.hold(r.uniform(.8, 2))
+                if r.random() < .5:
+                    self.tilt(r.uniform(-5, 5), r.uniform(.4, .8))
+            self.hold(max(.2, end - self.t))
+            self.tilt(0, .5)
         elif what == "glance":
             first = r.choice(["left", "right"])
             self.face(first)
             self.wag(2.5, 1.2)
+            self.tilt(r.uniform(-4, 4), .3)
             self.hold(r.uniform(1, 2.6))
             if r.random() < .5:
                 self.face("left" if first == "right" else "right")
                 self.hold(r.uniform(.8, 2))
             self.face("front")
             self.hold(r.uniform(1, 2.5))
+        elif what == "tilt":  # the head tilt of something trying to understand you
+            self.face("front")
+            side = r.choice([-1, 1])
+            self.tilt(side * r.uniform(9, 13), .35)
+            self.hold(r.uniform(1, 1.8))
+            if r.random() < .6:
+                self.tilt(-side * r.uniform(8, 12), .45)
+                self.hold(r.uniform(.8, 1.5))
+            self.tilt(0, .4)
+            self.hold(r.uniform(.8, 1.6))
         elif what == "hop":
             self.face("front")
             self.wag(6, .3)
             for _ in range(r.choice([1, 1, 2])):
                 self.hop()
-            self.hold(r.uniform(1.2, 2.4))
+            self.tongue_out(r.uniform(1.4, 2.4), pant=True)
+            self.hold(r.uniform(1.6, 2.6))
         elif what == "swish":
             self.face("front")
             self.wag(r.uniform(6, 8), r.uniform(.3, .45))
@@ -193,7 +253,9 @@ class _Mind:
             self.face("right")
             self.pose("back")
             self.wag(2, 1.6)
+            self.tilt(-5, .8)
             self.hold(r.uniform(2, 4), blinks=False)
+            self.tilt(0, .4)
             self.pose("left")
             self.t += .14
             self.face("front")
@@ -202,16 +264,38 @@ class _Mind:
             self.face("front")
             self.wag(1.5, 2.2)
             for _ in range(2):
+                self.tilt(3, .4)
                 self.pose("front", True)
                 self.t += r.uniform(.45, .7)
                 self.pose("front")
+                self.tilt(0, .4)
                 self.t += r.uniform(.6, 1)
             self.hold(r.uniform(1.5, 3))
         elif what == "stretch":
             self.face("front")
             self.wag(4, .7)
             self.stretch()
+            self.tongue_out(.9, licks=1)
             self.hold(r.uniform(1, 2))
+        elif what == "lick":
+            if self.view == "back":
+                self.face("front")
+            self.wag(2, 1.3)
+            self.tilt(r.uniform(-3, 3), .3)
+            n = r.choice([2, 2, 3])
+            self.tongue_out(.3 + n * .42, licks=n)
+            self.hold(.3 + n * .42 + r.uniform(.8, 1.6))
+            self.tilt(0, .3)
+        elif what == "knead":  # paws pressing the floor in turn, as contented cats do
+            self.face("front")
+            self.wag(1.8, 1.8)
+            t = self.t
+            for k in range(r.randint(4, 7)):
+                side = -1 if k % 2 == 0 else 1
+                t0 = t + k * .42
+                self.knead[side] += [(t0, 0), (t0 + .16, -3), (t0 + .38, 0)]
+            self.pose("front")
+            self.hold(k * .42 + .6)
 
     def live(self, temper):
         w = TEMPER[temper]
@@ -226,44 +310,67 @@ class _Mind:
             last = what
         self.go(0)  # back to the centre, facing you, so the loop closes without a jump
         self.face("front")
+        self.tilt(0, .4)
         self.wag(2.5, 1.6)
         self.hold(max(1.0, LOOP - self.t - .3))
         self.t = max(self.t, LOOP)
 
     def sleep(self, deep):
-        """Night: eyes shut, slow breath, the odd half-wake peek."""
+        """Night: eyes shut, head low, slow breath, the odd half-wake peek."""
         self.pose("front", True)
+        self.tilt(6, 1)
         self.wag(.8 if deep else 1.6, 2.6)
         if not deep:
             for _ in range(2):
                 self.t += self.r.uniform(14, 30)
+                self.tilt(0, .5)
                 self.pose("front")
-                self.t += self.r.uniform(.5, .9)
+                self.t += self.r.uniform(.6, 1)
                 self.pose("front", True)
+                self.tilt(6, .9)
         self.t = LOOP
 
+
+# ── keyframe writers ───────────────────────────────────────────────────────────────────────────
 
 def _pct(t, total):
     return f"{min(100, max(0, t / total * 100)):.3f}%"
 
 
-def _track(name, keys, total, fmt):
-    """[(t, value)] -> eased keyframes that hold their value between events."""
+def _track(name, keys, total, fmt, ease=EASE):
+    """[(t, value)] -> keyframes that ease between events and hold their value in between."""
     keys = sorted(keys, key=lambda k: k[0])
-    out = [f"0%{{{fmt(keys[0][1])};animation-timing-function:{EASE}}}"]
+    tf = f";animation-timing-function:{ease}" if ease else ""
+    out = [f"0%{{{fmt(keys[0][1])}{tf}}}"]
+    prev = None
     for t, v in keys:
-        out.append(f"{_pct(t, total)}{{{fmt(v)};animation-timing-function:{EASE}}}")
+        if (t, v) == prev:
+            continue
+        out.append(f"{_pct(t, total)}{{{fmt(v)}{tf}}}")
+        prev = (t, v)
     out.append(f"100%{{{fmt(keys[-1][1])}}}")
     return f"@keyframes {name}{{{''.join(out)}}}"
 
 
-def _tail_keys(tail, total, lag, sign):
+def _steps(name, flags, total):
+    """[(t, on)] -> an opacity switch."""
+    kf, prev = [], None
+    for t, on in sorted(flags, key=lambda f: f[0]):
+        if on != prev:
+            kf.append(f"{_pct(t, total)}{{opacity:{int(on)}}}")
+            prev = on
+    kf.append(f"100%{{opacity:{int(flags[0][1])}}}")
+    return f"@keyframes {name}{{{''.join(kf)}}}"
+
+
+def _tail_keys(tail, total):
     """(t, amplitude, half period) events -> alternating eased peaks: a sine wave without a sine."""
     events = sorted(tail) or [(0.0, 2.0, 1.6)]
-    out, t, k = [(0.0, 0.0)], lag, 0
+    out, t, k = [(0.0, 0.0)], 0.0, 0
     while t < total - .4:
         amp, half = next(((a, h) for (t0, a, h) in reversed(events) if t0 <= t), events[0][1:])
-        out.append((t, sign * amp * (1 if k % 2 == 0 else -1)))
+        amp = min(amp, 4.5)
+        out.append((t, amp * (1 if k % 2 == 0 else -1)))
         t += half
         k += 1
     out.append((total, 0.0))
@@ -277,72 +384,106 @@ def _fox(s, n, cx, floor):
     ox, oy = cx - w * sc / 2, floor - h * sc
     temper = temperament(s, n)
     local = s.get("local")
-    seed = f"{s['today']}-{local.hour if local else 0}-{temper}"
-    mind = _Mind(random.Random(seed), max(0.0, min(60.0, (400 - w * sc) / 2)))
-    if temper in ("dormant", "asleep"):
+    rnd = random.Random(f"{s['today']}-{local.hour if local else 0}-{temper}")
+    mind = _Mind(rnd, max(0.0, min(60.0, (400 - w * sc) / 2)))
+    sleepy = temper in ("dormant", "asleep")
+    if sleepy:
         mind.sleep(deep=temper == "dormant")
     else:
         mind.live(temper)
     total = LOOP
-
-    # which layer shows when: the body (eyes open or shut) and two sets of tails, per view
+    at = lambda v, part: f"transform-box:view-box;transform-origin:{ox + FX.pivot(st, v, part)[0] * sc:.1f}px {oy + FX.pivot(st, v, part)[1] * sc:.1f}px"
+    layer = lambda v, part, blink=False: _rects(FX.pixels(st, v, blink, 0, part), sc, ox, oy)
+    styles = []
     poses = sorted(mind.poses, key=lambda p: p[0])
-    groups = {}
-    for view in ("front", "right", "back", "left"):
-        for blink in ((False, True) if view != "back" else (False,)):
-            groups[("body", view, blink)] = lambda p, v=view, b=blink: p[1] == v and p[2] == b
-        for part in ("tailsA", "tailsB"):
-            groups[(part, view)] = lambda p, v=view: p[1] == v
-    styles, layers = [], {"behind": [], "body": [], "front": []}
-    for key, on in groups.items():
-        frames = [(t, on((t, v, b))) for t, v, b in poses]
-        if not any(o for _, o in frames):
-            continue
-        name = "kage-" + "-".join(str(k) for k in key).lower()
-        kf, prev = [], None
-        for t, o in frames:
-            if o != prev:
-                kf.append(f"{_pct(t, total)}{{opacity:{int(o)}}}")
-                prev = o
-        kf.append(f"100%{{opacity:{int(frames[0][1])}}}")
-        styles.append(f"@keyframes {name}{{{''.join(kf)}}}")
-        first = int(frames[0][1])
-        rest = " rest" if first else ""
-        anim = f'class="fox-pose{rest}" opacity="{first}" style="animation:{name} {total}s steps(1,end) infinite"'
-        if key[0] == "body":
-            layers["body"].append(f'<g {anim}>{_rects(FX.pixels(st, key[1], key[2], 0, "body"), sc, ox, oy)}</g>')
-            continue
-        part, view = key
-        px = FX.pixels(st, view, False, 0, part)
-        if not px:
-            continue
-        rx, ry = FX.tail_root(st, view)
-        origin = f"{ox + rx * sc:.1f}px {oy + ry * sc:.1f}px"
-        layers["front" if view == "back" else "behind"].append(
-            f'<g {anim}><g class="kage-{part.lower()}" style="transform-box:view-box;transform-origin:{origin}">'
-            f'{_rects(px, sc, ox, oy)}</g></g>')
 
-    # tails: two sets swaying against each other, their energy following the moment
-    for part, lag, sign in (("tailsa", 0.0, 1), ("tailsb", .22, -.8)):
-        styles.append(_track(f"kage-wag-{part}", _tail_keys(mind.tail, total, lag, sign), total,
-                             lambda v: f"transform:rotate({v:.2f}deg)"))
-        styles.append(f".kage-{part}{{animation:kage-wag-{part} {total}s linear infinite}}")
-    # where it stands, and its hops, steps and stretches
-    styles.append(_track("kage-walk-x", mind.walk, total, lambda v: f"transform:translateX({v:.1f}px)"))
-    body = [(0.0, (0, 1))] + [(t, (dy, sy)) for t, dy, sy in sorted(mind.body)]
-    styles.append(_track("kage-move", body, total,
-                         lambda v: f"transform:translateY({v[0]}px) scale({1 + (1 - v[1]) * .5:.3f},{v[1]:.3f})"))
+    # each tail lives on its own clock: a sway and, inside it, a slower whip
+    calm = .4 if sleepy else 1
+    angles = FX._wings(FX.TAILS[st], 0)
+    for i in range(FX.TAILS[st]):
+        period = 1.7 + .37 * ((i * 7) % 5) + .13 * i
+        amp = (3 + i % 3) * calm
+        # swing outward from the resting angle only, so no tail ever stands upright behind the head
+        lo, hi = (0, 2 * amp) if angles[i] < 90 else (-2 * amp, 0)
+        styles.append(f"@keyframes kage-t{i}{{from{{transform:rotate({lo:.1f}deg)}}to{{transform:rotate({hi:.1f}deg)}}}}"
+                      f"@keyframes kage-w{i}{{from{{transform:skewX({-4 * calm:.1f}deg)}}to{{transform:skewX({4 * calm:.1f}deg)}}}}"
+                      f".kage-t{i}{{animation:kage-t{i} {period / (1.6 if sleepy else 1):.2f}s {EASE} -{i * .41:.2f}s infinite alternate}}"
+                      f".kage-w{i}{{animation:kage-w{i} {period * .61:.2f}s {EASE} -{i * .23:.2f}s infinite alternate}}")
+
+    views = []
+    for v in ("front", "right", "back", "left"):
+        flags = [(t, pv == v) for t, pv, _ in poses]
+        if not any(f for _, f in flags):
+            continue
+        styles.append(_steps(f"kage-v-{v}", flags, total))
+        tails = "".join(f'<g class="kage-t{i}" style="{at(v, "tail0")}"><g class="kage-w{i}" style="{at(v, "tail0")}">'
+                        f'{layer(v, f"tail{i}")}</g></g>' for i in range(FX.TAILS[st]))
+        tails = f'<g class="kage-wag" style="{at(v, "tail0")}">{tails}</g>'
+        head = [f'<g class="kage-open">{layer(v, "head")}</g>']
+        if v != "back":
+            head.append(f'<g class="kage-shut" opacity="0">{layer(v, "head", True)}</g>')
+        for ear in (("ear-1", "ear1") if v in ("front", "back") else ("ear1",)):
+            head.append(f'<g class="kage-{ear}" style="{at(v, ear)}">{layer(v, ear)}</g>')
+        if v != "back":
+            mx, my = FX.mouth(st, v)
+            head.append(f'<g class="kage-tongue" opacity="0"><g class="kage-lick">'
+                        f'{P.rects({(round(mx) + x, round(my) + y): c for (x, y), c in TONGUE[v].items()}, {c: c for c in TONGUE[v].values()}, sc, ox, oy)}'
+                        f'</g></g>')
+        head = f'<g class="kage-head" style="{at(v, "head")}"><g class="kage-nod" style="{at(v, "head")}">{"".join(head)}</g></g>'
+        if v in ("front", "back"):
+            legs = "".join(f'<g class="kage-knead{side[3:]}" style="{at(v, side)}">{layer(v, side)}</g>' for side in ("leg-1", "leg1"))
+            far = ""
+        else:
+            legs = f'<g class="kage-stride" style="{at(v, "leg1")}">{layer(v, "leg1")}</g>'
+            far = f'<g class="kage-stride-far" style="{at(v, "far")}">{layer(v, "far")}</g>'
+        first = int(flags[0][1])
+        rest = " rest" if first else ""
+        inner = (far + layer(v, "body") + legs + head + tails) if v == "back" else (tails + far + layer(v, "body") + legs + head)
+        views.append(f'<g class="fox-pose{rest}" opacity="{first}" style="animation:kage-v-{v} {total}s steps(1,end) infinite">{inner}</g>')
+
+    loop = f"{total}s linear infinite"
+    blinks = [(t, b) for t, _, b in poses]
+    styles += [
+        _steps("kage-shut", blinks, total),
+        _steps("kage-open", [(t, not b) for t, b in blinks], total),
+        _steps("kage-tongue", mind.tongue, total),
+        _track("kage-lick", mind.lick, total, lambda v: f"transform:translateY({v * sc:.1f}px)", "ease-in-out"),
+        _track("kage-wag", _tail_keys(mind.tail, total), total, lambda v: f"transform:rotate({v:.2f}deg)"),
+        _track("kage-head", mind.head, total, lambda v: f"transform:rotate({v:.1f}deg)"),
+        _track("kage-stride", mind.stride, total, lambda v: f"transform:rotate({v:.0f}deg)", "ease-in-out"),
+        _track("kage-stride-far", [(t, -a) for t, a in mind.stride], total, lambda v: f"transform:rotate({v:.0f}deg)", "ease-in-out"),
+        _track("kage-knead-1", mind.knead[-1], total, lambda v: f"transform:translateY({v * sc:.1f}px)", "ease-in-out"),
+        _track("kage-knead1", mind.knead[1], total, lambda v: f"transform:translateY({v * sc:.1f}px)", "ease-in-out"),
+        _track("kage-walk-x", mind.walk, total, lambda v: f"transform:translateX({v:.1f}px)"),
+        _track("kage-move", [(0.0, (0, 1))] + [(t, (dy, sy)) for t, dy, sy in sorted(mind.body)], total,
+               lambda v: f"transform:translateY({v[0]}px) scale({1 + (1 - v[1]) * .5:.3f},{v[1]:.3f})"),
+        # always-on life: a slow nod, and ears that twitch on their own timers
+        "@keyframes kage-nod{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}",
+        "@keyframes kage-twitch{0%,86%{transform:rotate(0)}89%{transform:rotate(-16deg)}92%{transform:rotate(5deg)}95%{transform:rotate(-7deg)}98%,100%{transform:rotate(0)}}",
+        "@keyframes kage-twitch-r{0%,86%{transform:rotate(0)}89%{transform:rotate(16deg)}92%{transform:rotate(-5deg)}95%{transform:rotate(7deg)}98%,100%{transform:rotate(0)}}",
+    ]
     breath = {"asleep": 5.6, "dormant": 7.0, "restless": 2.9, "playful": 3.2}.get(temper, 4.1)
-    deep = 1.035 if temper in ("asleep", "dormant") else 1.02
+    deep = 1.035 if sleepy else 1.02
     styles.append(f"@keyframes kage-breath{{0%,100%{{transform:scale(1,1)}}45%{{transform:scale({2 - deep:.3f},{deep})}}}}")
     pivot = f"transform-box:view-box;transform-origin:{cx}px {floor}px"
-    styles.append(f".kage-walk{{animation:kage-walk-x {total}s linear infinite}}"
-                  f".kage-move{{animation:kage-move {total}s linear infinite;{pivot}}}"
-                  f".kage-breath{{animation:kage-breath {breath}s {EASE} infinite;{pivot}}}"
-                  "@media(prefers-reduced-motion:reduce){.kage-walk,.kage-move,.kage-breath,.kage-tailsa,.kage-tailsb{animation:none!important}}")
+    ears = "" if temper == "dormant" else (
+        f".kage-ear-1{{animation:kage-twitch {rnd.uniform(5.5, 8.5):.2f}s linear -{rnd.uniform(0, 5):.2f}s infinite}}"
+        f".kage-ear1{{animation:kage-twitch-r {rnd.uniform(4.5, 7.5):.2f}s linear -{rnd.uniform(0, 5):.2f}s infinite}}")
+    styles.append(
+        f".kage-walk{{animation:kage-walk-x {loop}}}.kage-move{{animation:kage-move {loop};{pivot}}}"
+        f".kage-breath{{animation:kage-breath {breath}s {EASE} infinite;{pivot}}}"
+        f".kage-wag{{animation:kage-wag {loop}}}.kage-head{{animation:kage-head {loop}}}"
+        f".kage-nod{{animation:kage-nod {breath * 1.37:.2f}s {EASE} infinite alternate}}"
+        f".kage-open{{animation:kage-open {total}s steps(1,end) infinite}}.kage-shut{{animation:kage-shut {total}s steps(1,end) infinite}}"
+        f".kage-tongue{{animation:kage-tongue {total}s steps(1,end) infinite}}.kage-lick{{animation:kage-lick {loop}}}"
+        f".kage-stride{{animation:kage-stride {loop}}}.kage-stride-far{{animation:kage-stride-far {loop}}}"
+        f".kage-knead-1{{animation:kage-knead-1 {loop}}}.kage-knead1{{animation:kage-knead1 {loop}}}" + ears +
+        "@media(prefers-reduced-motion:reduce){.kage-walk,.kage-move,.kage-breath,.kage-wag,.kage-head,.kage-nod,"
+        ".kage-lick,.kage-stride,.kage-stride-far,.kage-knead-1,.kage-knead1,.kage-ear-1,.kage-ear1,"
+        + ",".join(f".kage-t{i},.kage-w{i}" for i in range(9)) + "{animation:none!important}"
+        ".kage-shut,.kage-tongue{animation:none!important;opacity:0!important}.kage-open{animation:none!important;opacity:1!important}}")
     opacity = '.55' if n["dormant"] else '1'
-    fox = (f'<g class="kage-move"><g class="kage-breath" opacity="{opacity}">'
-           f'{"".join(layers["behind"])}{"".join(layers["body"])}{"".join(layers["front"])}</g></g>')
+    fox = f'<g class="kage-move"><g class="kage-breath" opacity="{opacity}">{"".join(views)}</g></g>'
     return f'<style>{"".join(styles)}</style>', fox, oy, sc, temper
 
 

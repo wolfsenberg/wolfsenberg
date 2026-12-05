@@ -54,16 +54,24 @@ def _tone(nx, ny, r):
     return "mid"
 
 
-_PART = "all"  # "all", "body", or "tailsA"/"tailsB" (even/odd plumes), so tails can move on their own layer
+_PART = "all"  # which layer frame() draws: "all", "body", "head", "ear-1"/"ear1", "leg-1"/"leg1"/"far", "tail<i>"
+
+
+def part_of(group: str) -> str:
+    """The movable layer a drawing group belongs to."""
+    if group.startswith("tail"):
+        return group
+    if group in ("head", "face", "crown"):
+        return "head"
+    if group == "ear":
+        return "ear1"
+    if group in ("ear-1", "ear1", "leg-1", "leg1", "leg", "far"):
+        return {"leg": "leg1"}.get(group, group)
+    return "body"
 
 
 def _keep(group: str) -> bool:
-    if _PART == "all":
-        return True
-    tail = group.startswith("tail")
-    if _PART == "body":
-        return not tail
-    return tail and int(group[4:]) % 2 == (0 if _PART == "tailsA" else 1)
+    return _PART == "all" or part_of(group) == _PART
 
 
 class _Canvas:
@@ -216,8 +224,8 @@ def _side(k, blink, sway):
     if k == 4:
         _halo(cv, hx - 1 * u, hy - 3 * u, 15 * u)
     cv.poly("torso", [(hx - 3 * u, hy + 1 * u), (hx - 9 * u, hy + 6 * u), (hx - 1 * u, hy + 5.5 * u)], WHITE["mid"])
-    cv.ellipse("torso", hx, hy, 6.5 * u, 5.5 * u, fur)
-    cv.ellipse("torso", hx + 6.2 * u, hy + 1.6 * u, 4.6 * u, 2.6 * u, fur,
+    cv.ellipse("head", hx, hy, 6.5 * u, 5.5 * u, fur)
+    cv.ellipse("head", hx + 6.2 * u, hy + 1.6 * u, 4.6 * u, 2.6 * u, fur,
                paint=lambda x, y, t: WHITE[t] if k < 3 and y + .5 > hy + 1.6 * u else None)
     ear = [(hx - 4 * u, hy - 3 * u), (hx + 2.8 * u, hy - 4.8 * u), (hx - 1.6 * u, hy - 13.5 * u)]
     cv.poly("ear", ear, fur["hi"])
@@ -274,7 +282,7 @@ def _front(k, blink, sway, back=False):
     if k == 4:
         _halo(cv, cx, hy - 4 * u, 19 * u)
     # Round and wide as a cub; long and angular at the higher forms.
-    cv.ellipse("torso", cx, hy, (9.8 if k == 0 else 8.8 - k * .45) * u, (7.2 if k == 0 else 6.8 - k * .35) * u, fur)
+    cv.ellipse("head", cx, hy, (9.8 if k == 0 else 8.8 - k * .45) * u, (7.2 if k == 0 else 6.8 - k * .35) * u, fur)
     for sx in (-1, 1):
         ear = [(cx + sx * 7.6 * u, hy - 1.5 * u), (cx + sx * 2.4 * u, hy - 5.4 * u), (cx + sx * 7.4 * u, hy - 12.5 * u)]
         cv.poly(f"ear{sx}", ear, fur["hi"] if not back else fur["mid"])
@@ -286,7 +294,7 @@ def _front(k, blink, sway, back=False):
         _regalia(cv, k, cx, hy, u)
         tails()
         return cv.draw(floor, "#939393" if k >= 3 else OUT)
-    cv.ellipse("torso", cx, hy + 2.8 * u, 3.8 * u, 2.6 * u, DARK if k == 4 else WHITE)
+    cv.ellipse("head", cx, hy + 2.8 * u, 3.8 * u, 2.6 * u, DARK if k == 4 else WHITE)
     c = round(cx)
     ey = round(hy - .6 * u)
     for sx in (-1, 1):
@@ -377,6 +385,40 @@ def tail_root(stage: int, view: str) -> tuple[float, float]:
         x, y = 70, 116 - 11 * u
     else:
         x, y = 70 - 6 * u, 116 - 8 * u
+        if view == "left":
+            x = 140 - x
+    return x - x0, y - y0
+
+
+def pivot(stage: int, view: str, part: str) -> tuple[float, float]:
+    """The joint a layer turns around (neck, ear base, shoulder, tail root), in pixels() coordinates."""
+    if part.startswith("tail"):
+        return tail_root(stage, view)
+    x0, y0, _, _ = bounds(stage)
+    u, floor = SIZE[stage], 116
+    if view in ("front", "back"):
+        cx, hy = 70, floor - (28 + stage * 1.5) * u
+        x, y = {"head": (cx, hy + 5 * u), "ear-1": (cx - 5 * u, hy - 3.5 * u), "ear1": (cx + 5 * u, hy - 3.5 * u),
+                "leg-1": (cx - 2.4 * u, floor - 9 * u), "leg1": (cx + 2.4 * u, floor - 9 * u)}.get(part, (cx, floor))
+    else:
+        bx = 70
+        hx, hy = bx + 13 * u, floor - (30 + stage * 1.3) * u
+        x, y = {"head": (hx - 2 * u, hy + 4 * u), "ear1": (hx - .6 * u, hy - 4 * u),
+                "leg1": (bx + 12.5 * u, floor - 12 * u), "far": (bx + 9.5 * u, floor - 12 * u)}.get(part, (bx, floor))
+        if view == "left":
+            x = 140 - x
+    return x - x0, y - y0
+
+
+def mouth(stage: int, view: str) -> tuple[float, float]:
+    """Where the tongue comes out, in pixels() coordinates."""
+    x0, y0, _, _ = bounds(stage)
+    u, floor = SIZE[stage], 116
+    if view in ("front", "back"):
+        x, y = 70, floor - (28 + stage * 1.5) * u + 2.8 * u + 1.6 * u
+    else:
+        hx, hy = 70 + 13 * u, floor - (30 + stage * 1.3) * u
+        x, y = hx + 8.8 * u, hy + 3.4 * u
         if view == "left":
             x = 140 - x
     return x - x0, y - y0
