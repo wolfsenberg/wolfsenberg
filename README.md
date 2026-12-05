@@ -45,13 +45,6 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
-    <img src="./assets/05-specimen-light.svg" width="100%" alt="Kage, a mythical fox spirit, faces forward, turns and patrols its moonlit shrine. Its mood, journal and evolution progress appear alongside." />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: Kage, an original pixel kitsune, evolves from a cute one-tailed Wisp into a horned, haloed, nine-tailed Eclipse Deity. Animated tails, breathing, blinks and four viewing angles inside an evolving moonlit shrine. Beside it, a ledger with the date each form was earned and what the next one needs." />
   </picture>
 </p>
-
-<details>
-<summary><sub>About Kage</sub></summary>
-
-<sub>A fox spirit with hourly moods, routines and a [saved journal](./assets/kage-memory.json). GitHub activity guides its growth.</sub>
-
-</details>

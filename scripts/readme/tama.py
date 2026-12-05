@@ -2,28 +2,33 @@
 from __future__ import annotations
 
 import datetime as dt
+import bisect
 import math
 import random
 from xml.sax.saxutils import escape
 
 from . import fox as FX
-from . import behavior, mind, wolf
 from . import pixel as P
-from .data import STAGES, EVOLUTION_DAYS
+from .data import STAGES, EVOLUTION_DAYS, stage_for, evolution_progress
 from .frame import THEMES, sheet
 
 NAME = "KAGE"  # shadow, in Japanese
 FLAME = [".#.", "##.", "###", "###", ".#."]
+SLOT = .5
+CYCLE = ["front"] * 12 + ["right"] * 5 + ["back"] * 4 + ["left"] * 5 + ["front"] * 6
+BLINKS = {5, 28}
 
 MOTION = """<style>
+@keyframes kage-breathe {0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 @keyframes kage-orbit {to{transform:rotate(360deg)}}
 @keyframes kage-drift {0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(-12px);opacity:.85}}
 @keyframes kage-shimmer {0%,100%{opacity:.2}50%{opacity:.7}}
+.breathe {animation:kage-breathe 4s cubic-bezier(.77,0,.175,1) infinite}
 .orbit {animation:kage-orbit 90s linear infinite;transform-origin:254px 316px}
 .drift {animation:kage-drift 6s cubic-bezier(.77,0,.175,1) infinite}
 .shimmer {animation:kage-shimmer 7s cubic-bezier(.77,0,.175,1) infinite}
 @media(prefers-reduced-motion:reduce){
- .orbit,.drift,.shimmer{animation:none!important}
+ .breathe,.orbit,.drift,.shimmer{animation:none!important}
  .fox-pose{animation:none!important;opacity:0!important}
  .fox-pose.rest{opacity:1!important}
 }
@@ -45,6 +50,38 @@ def needs(s: dict) -> dict:
     else:
         status = "fed, and watching the code."
     return dict(dormant=dormant, hunger=hunger, happy=happy, status=status)
+
+
+def scale_for(stage: int) -> float:
+    w, h = FX.size(stage)
+    return round(min(356 / w, 280 / h, 4), 2)
+
+
+def _rects(px, sc, ox, oy):
+    return P.rects(px, {c: c for c in set(px.values())}, sc, ox, oy)
+
+
+def _fox(s, n, cx, floor):
+    st = s["stage"]
+    sc = scale_for(st)
+    w, h = FX.size(st)
+    ox, oy = cx - w * sc / 2, floor - h * sc
+    if n["dormant"]:
+        keys = [("front", True, 0)]
+    elif s["night"]:
+        keys = [("front", True, sw) for sw in (0, 3, 0, -3)]
+    else:
+        keys = [(view, view == "front" and i in BLINKS, (0, 3, 0, -3)[i % 4]) for i, view in enumerate(CYCLE)]
+    out, styles = [], []
+    for j, key in enumerate(dict.fromkeys(keys)):
+        name = f"kage-{st}-pose-{j}"
+        stops = [(i * 100 / len(keys), k == key) for i, k in enumerate(keys)] + [(100, keys[0] == key)]
+        styles.append("@keyframes " + name + "{" + "".join(f"{pct:.4f}%{{opacity:{int(on)}}}" for pct, on in stops) + "}")
+        rest = " rest" if key == keys[0] else ""
+        out.append(f'<g class="fox-pose{rest}" opacity="{int(key == keys[0])}" style="animation:{name} {SLOT * len(CYCLE)}s steps(1,end) infinite">'
+                   f'{_rects(FX.pixels(st, key[0], key[1], key[2]), sc, ox, oy)}</g>')
+    opacity = '.55' if n["dormant"] else '1'
+    return f'<style>{"".join(styles)}</style><g class="breathe" opacity="{opacity}">{"".join(out)}</g>', oy, sc
 
 
 def _backdrop(stage: int, floor: int) -> str:
@@ -93,8 +130,8 @@ def _chamber(s: dict, n: dict, T: dict) -> str:
     out.append(f'<path d="M42,{floor} H466" stroke="#3a3a3a"/>')
     out.append(f'<ellipse cx="{cx}" cy="{floor+1}" rx="156" ry="18" fill="#0b0b0b" stroke="#414141" shape-rendering="geometricPrecision"/>')
     out.append(f'<ellipse cx="{cx}" cy="{floor+1}" rx="132" ry="12" fill="none" stroke="#242424" shape-rendering="geometricPrecision"/>')
-    fox, top, sc = behavior.render(s, cx, floor - 4)
-    fw = (wolf.bounds(s["stage"])[2]-wolf.bounds(s["stage"])[0]) * sc
+    fox, top, sc = _fox(s, n, cx, floor - 4)
+    fw = FX.size(s["stage"])[0] * sc
     out.append(f'<ellipse cx="{cx}" cy="{floor+2}" rx="{fw*.32:.0f}" ry="6" fill="#000" shape-rendering="geometricPrecision"/>')
     out.append(fox)
     if not n["dormant"]:
@@ -138,8 +175,7 @@ def _log(s: dict, n: dict, T: dict) -> str:
         out.append(P.bitmap_text(lab,T["dim"],1.5,x0,yy+1))
         out.append(_bar(x0+106,yy,frac,T,20))
         out.append(f'<text x="{x0+298}" y="{yy+11}" font-size="12" fill="{T["fg"]}">{val}</text>')
-    character = s["mind"]
-    out.append(f'<text x="{x0}" y="232" font-size="12" fill="{T["dim"]}">Energy {character["energy"]}/100  |  Trust {character["trust"]}/100  |  Keepsakes {len(character["keepsakes"])}</text>')
+    out.append(f'<text x="{x0}" y="232" font-size="12" fill="{T["dim"]}">Fed {n["hunger"]}/4  ·  Mood {n["happy"]}/4  ·  {"evolves when both bars fill" if nxt else "final form"}</text>')
 
     # ledger: every form, with the day it was earned or what it still needs
     ly = 278
@@ -162,15 +198,19 @@ def _log(s: dict, n: dict, T: dict) -> str:
             right = f"needs {need:,} contributions, {EVOLUTION_DAYS[k]} active days"
         out.append(f'<text x="{x0 + 452}" y="{yy}" font-size="12" fill="{ink}" text-anchor="end">{right}</text>')
         out.append(f'<rect x="{x0}" y="{yy + 8}" width="452" height="1" fill="{T["faint"]}"/>')
-    out.append(P.bitmap_text("KAGE'S JOURNAL", T["dim"], 1.5, x0, 458))
-    goal = character["goal"]
-    out.append(f'<text x="{x0}" y="486" font-size="12" fill="{T["fg"]}">Goal: {escape(goal)}</text>')
-    for k,entry in enumerate(reversed(character["journal"][-3:])):
-        at = dt.datetime.fromisoformat(entry["at"]).astimezone(s["local"].tzinfo).strftime("%d %b %H:%M")
-        note = entry["text"]
-        if len(note)>47:
-            note=note[:44]+"..."
-        out.append(f'<text x="{x0}" y="{513+k*27}" font-size="11" fill="{T["dim"]}">{at}  <tspan fill="{T["fg"]}">{escape(note)}</tspan></text>')
+    days = s["data"]["days"]
+    today = s["today"]
+
+    out.append(P.bitmap_text("NOTES", T["dim"], 1.5, x0, 460))
+    for k in range(5):
+        d = today - dt.timedelta(days=k)
+        v = days.get(d.isoformat(), 0)
+        if v:
+            note = f"{v} contribution{'s' if v != 1 else ''}" + (" so far" if k == 0 else "") + ("." if v < 10 else ". the foxfire burns brighter.")
+        else:
+            note = "none yet today." if k == 0 else "no contributions."
+        out.append(f'<text x="{x0}" y="{486 + k*21}" font-size="12.5" fill="{T["dim"]}" xml:space="preserve">'
+                   f'day {s["age_days"] - k:<5}<tspan fill="{T["fg"] if v else T["dim"]}">{escape(note)}</tspan></text>')
     return "".join(out)
 
 
@@ -181,10 +221,6 @@ def _defs() -> str:
 
 
 def render(s: dict, theme: str) -> str:
-    s = dict(s)
-    if "mind" not in s:
-        s["mind"] = mind.advance(None,s)
     T = THEMES[theme]
     n = needs(s)
-    n["status"] = f'{s["mind"]["mood"].title()} at the {s["mind"]["location"]}.'
     return sheet(1000, 612, theme, 5, "sanctum", s["sync"], _chamber(s,n,T)+_log(s,n,T),_defs())
