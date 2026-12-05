@@ -62,10 +62,14 @@ def _rects(px, sc, ox, oy):
 LOOP = 96.0
 EASE = "cubic-bezier(.45,0,.55,1)"
 TEMPER = {  # behaviour weights per temperament
-    "playful": dict(idle=2, glance=2, hop=3, swish=3, pace=2, turn=1, slowblink=1, stretch=1, lick=2, knead=1, tilt=2),
-    "content": dict(idle=4, glance=2, hop=1, swish=1, pace=1, turn=1, slowblink=3, stretch=1, lick=2, knead=3, tilt=1),
-    "curious": dict(idle=2, glance=4, hop=1, swish=1, pace=2, turn=2, slowblink=1, stretch=1, lick=1, knead=1, tilt=4),
-    "restless": dict(idle=1, glance=3, hop=0, swish=2, pace=4, turn=2, slowblink=0, stretch=1, lick=1, knead=0, tilt=1),
+    "playful": dict(idle=2, glance=2, hop=3, swish=2, pace=2, turn=1, slowblink=1, stretch=1, lick=1, knead=1, tilt=2,
+                    groom=1.5, yawn=.5, sniff=2, pounce=3, shake=1.5),
+    "content": dict(idle=3, glance=2, hop=1, swish=1, pace=1, turn=1, slowblink=3, stretch=1.5, lick=1, knead=2, tilt=1,
+                    groom=3.5, yawn=2, sniff=1, pounce=1, shake=1),
+    "curious": dict(idle=2, glance=4, hop=1, swish=1, pace=2, turn=2, slowblink=1, stretch=1, lick=1, knead=1, tilt=4,
+                    groom=1, yawn=.5, sniff=4, pounce=2, shake=1),
+    "restless": dict(idle=1, glance=3, hop=0, swish=2, pace=4, turn=2, slowblink=0, stretch=1, lick=1, knead=0, tilt=1,
+                     groom=.5, yawn=0, sniff=3, pounce=1.5, shake=1.5),
 }
 TONGUE = {"front": {(-1, 0): "#8c8c8c", (0, 0): "#6b6b6b", (1, 0): "#8c8c8c", (-1, 1): "#7d7d7d",
                     (0, 1): "#3e3e3e", (1, 1): "#7d7d7d", (-1, 2): "#666666", (0, 2): "#7d7d7d", (1, 2): "#666666",
@@ -99,11 +103,13 @@ class _Mind:
         self.walk = [(0.0, 0.0)]              # (t, x)
         self.body = []                        # (t, dy, sy)
         self.tail = []                        # (t, amplitude, half period)
-        self.head = [(0.0, 0.0)]              # (t, tilt in degrees)
+        self.head = [(0.0, (0.0, 0.0))]       # (t, (tilt in degrees, dip in sprite pixels))
+        self.sniff = [(0.0, 0.0)]             # (t, nose-down degrees, side views)
+        self.twist = [(0.0, 0.0)]             # (t, whole-body twist in degrees)
         self.tongue = [(0.0, 0)]              # (t, out?)
         self.lick = [(0.0, 0.0)]              # (t, dy in sprite pixels)
         self.stride = [(0.0, 0.0)]            # (t, near-leg swing in degrees)
-        self.knead = {-1: [(0.0, 0.0)], 1: [(0.0, 0.0)]}  # front paws lifting
+        self.knead = {-1: [(0.0, (0.0, 0.0))], 1: [(0.0, (0.0, 0.0))]}  # front paws: (swing degrees, lift)
 
     # primitives
     def pose(self, view, blink=False):
@@ -113,8 +119,8 @@ class _Mind:
     def wag(self, amp, half):
         self.tail.append((self.t, amp, half))
 
-    def tilt(self, deg, d=.35):
-        self.head += [(self.t, self.head[-1][1]), (self.t + d, deg)]
+    def tilt(self, deg, d=.35, dip=0.0):
+        self.head += [(self.t, self.head[-1][1]), (self.t + d, (deg, dip))]
 
     def hold(self, d, blinks=True):
         """Stay put, blinking now and then like something awake."""
@@ -143,12 +149,12 @@ class _Mind:
         self.pose(view)
         self.t += .12
 
-    def go(self, x):
+    def go(self, x, speed=None):
         dx = x - self.x
         if abs(dx) < 4:
             return
         self.face("right" if dx > 0 else "left")
-        d = abs(dx) / self.r.uniform(26, 40)
+        d = abs(dx) / (speed or self.r.uniform(26, 40))
         self.wag(5, .45)
         self.walk += [(self.t, self.x), (self.t + d, x)]
         steps = max(2, int(d / .28))
@@ -286,6 +292,16 @@ class _Mind:
             self.tongue_out(.3 + n * .42, licks=n)
             self.hold(.3 + n * .42 + r.uniform(.8, 1.6))
             self.tilt(0, .3)
+        elif what == "groom":
+            self.groom()
+        elif what == "yawn":
+            self.yawn()
+        elif what == "shake":
+            self.shake()
+        elif what == "sniff":
+            self.sniff_walk()
+        elif what == "pounce":
+            self.pounce()
         elif what == "knead":  # paws pressing the floor in turn, as contented cats do
             self.face("front")
             self.wag(1.8, 1.8)
@@ -293,9 +309,127 @@ class _Mind:
             for k in range(r.randint(4, 7)):
                 side = -1 if k % 2 == 0 else 1
                 t0 = t + k * .42
-                self.knead[side] += [(t0, 0), (t0 + .16, -3), (t0 + .38, 0)]
+                self.knead[side] += [(t0, (0, 0)), (t0 + .16, (0, -3)), (t0 + .38, (0, 0))]
             self.pose("front")
             self.hold(k * .42 + .6)
+
+    def groom(self):
+        """Lifts a forepaw to its mouth and licks it clean, head bowed to meet it."""
+        r = self.r
+        self.face("front")
+        self.wag(1.5, 2)
+        self.pose("front")
+        side = r.choice([-1, 1])
+        paw = self.knead[side]
+        ang = 158 * -side  # the paw swings up to the muzzle
+        t = self.t
+        paw += [(t, (0, 0)), (t + .5, (ang, -4.5))]
+        self.tilt(5 * side, .45, dip=1.5)
+        self.t += .55
+        n = r.randint(3, 5)
+        self.tongue_out(.25 + n * .42, licks=n)
+        for k in range(n):  # the paw rises to meet every lick
+            t0 = self.t + .15 + k * .42
+            paw += [(t0, (ang, -4.5)), (t0 + .12, (ang - 6 * side, -5.5)), (t0 + .3, (ang, -4.5))]
+        if r.random() < .6:  # eyes half shut in the middle of it
+            self.pose("front", True)
+            self.t += .25 + n * .21
+            self.pose("front")
+            self.t += .25 + n * .21
+        else:
+            self.t += .5 + n * .42
+        paw += [(self.t, (ang, -4.5)), (self.t + .45, (0, 0))]
+        self.tilt(0, .4)
+        self.t += .5
+        self.hold(r.uniform(.8, 1.8))
+
+    def yawn(self):
+        """Head back, eyes shut, mouth wide; then a little shake to wake up."""
+        self.face("front")
+        self.wag(1.2, 2.4)
+        self.tilt(-9, .6, dip=-1)
+        self.t += .3
+        self.pose("front", True)
+        self.tongue_out(1.3)
+        self.t += 1.4
+        self.pose("front")
+        self.tilt(0, .4)
+        self.t += .3
+        self.headshake()
+        self.hold(self.r.uniform(1, 2))
+
+    def headshake(self):
+        t = self.t
+        for k in range(5):
+            self.head.append((t + k * .08, ((6 if k % 2 == 0 else -6) * (1 - k / 6), 0)))
+        self.head.append((t + .45, (0, 0)))
+        self.t += .5
+
+    def shake(self):
+        """A full-body shake, as if shaking off rain."""
+        self.face("front")
+        self.wag(6, .12)
+        t = self.t
+        self.twist.append((t, 0))
+        for k in range(9):
+            self.twist.append((t + .06 + k * .075, (8 if k % 2 == 0 else -8) * (1 - k / 10)))
+        self.twist.append((t + .8, 0))
+        self.t += .9
+        self.wag(2, 1.6)
+        self.hold(self.r.uniform(1, 2))
+
+    def sniff_walk(self):
+        """Nose to the ground, slow steps, sniffing in short bursts."""
+        if self.roam < 8:
+            return self.act("tilt")
+        r = self.r
+        side = -1 if self.x > 0 else 1 if self.x < 0 else r.choice([-1, 1])
+        self.face("right" if side > 0 else "left")
+        self.wag(1.5, 1.4)
+        t = self.t
+        self.sniff += [(t, 0), (t + .4, 16)]
+        self.t += .4
+        target = side * r.uniform(.5, .95) * self.roam
+        start = self.t
+        self.go(target, speed=r.uniform(10, 15))
+        k, tt = 0, start
+        while tt < self.t - .3:  # quick sniffs while it walks
+            self.sniff += [(tt, 16), (tt + .09, 11), (tt + .18, 16)]
+            tt += r.choice([.3, .3, .55])
+        self.sniff += [(self.t, 16), (self.t + .2, 18)]
+        self.hold(r.uniform(.6, 1.2), blinks=False)
+        self.sniff += [(self.t, 18), (self.t + .4, 0)]
+        self.t += .45
+        self.hold(r.uniform(.6, 1.4))
+
+    def pounce(self):
+        """The mousing jump: crouch, wiggle, a high arc, nose first into the ground."""
+        if self.roam < 8:
+            return self.act("hop")
+        r = self.r
+        side = -1 if self.x > 0 else 1 if self.x < 0 else r.choice([-1, 1])
+        self.face("right" if side > 0 else "left")
+        self.wag(.8, .9)
+        t = self.t
+        self.sniff += [(t, 0), (t + .3, -6)]                     # ears and nose up: it heard something
+        self.body += [(t, 0, 1), (t + .5, 3, .86)]               # sink into a crouch
+        x0 = self.x
+        self.walk += [(t, x0)] + [(t + .7 + k * .12, x0 - side * (1.5 if k % 2 == 0 else 0)) for k in range(5)]
+        self.t += 1.4
+        t = self.t
+        dist = side * min(55.0, self.roam * 1.1)
+        x1 = max(-self.roam, min(self.roam, x0 + dist))
+        self.walk += [(t, x0), (t + .6, x1)]
+        self.body += [(t, 3, .86), (t + .12, -8, 1.1), (t + .3, -30, 1.05), (t + .6, 0, .86), (t + .82, 0, 1)]
+        self.sniff += [(t, -6), (t + .3, -10), (t + .55, 22)]   # nose dives at the landing
+        self.wag(4, .25)
+        self.x = x1
+        self.t += .9
+        self.hold(r.uniform(.8, 1.4), blinks=False)
+        self.sniff += [(self.t, 22), (self.t + .4, 0)]
+        self.t += .45
+        self.wag(3, .9)
+        self.hold(r.uniform(.6, 1.2))
 
     def live(self, temper):
         w = TEMPER[temper]
@@ -429,7 +563,9 @@ def _fox(s, n, cx, floor):
             head.append(f'<g class="kage-tongue" opacity="0"><g class="kage-lick">'
                         f'{P.rects({(round(mx) + x, round(my) + y): c for (x, y), c in TONGUE[v].items()}, {c: c for c in TONGUE[v].values()}, sc, ox, oy)}'
                         f'</g></g>')
-        head = f'<g class="kage-head" style="{at(v, "head")}"><g class="kage-nod" style="{at(v, "head")}">{"".join(head)}</g></g>'
+        sniff = {"right": "kage-sniff-r", "left": "kage-sniff-l"}.get(v, "kage-still")
+        head = (f'<g class="kage-head" style="{at(v, "head")}"><g class="{sniff}" style="{at(v, "head")}">'
+                f'<g class="kage-nod" style="{at(v, "head")}">{"".join(head)}</g></g></g>')
         if v in ("front", "back"):
             legs = "".join(f'<g class="kage-knead{side[3:]}" style="{at(v, side)}">{layer(v, side)}</g>' for side in ("leg-1", "leg1"))
             far = ""
@@ -449,11 +585,14 @@ def _fox(s, n, cx, floor):
         _steps("kage-tongue", mind.tongue, total),
         _track("kage-lick", mind.lick, total, lambda v: f"transform:translateY({v * sc:.1f}px)", "ease-in-out"),
         _track("kage-wag", _tail_keys(mind.tail, total), total, lambda v: f"transform:rotate({v:.2f}deg)"),
-        _track("kage-head", mind.head, total, lambda v: f"transform:rotate({v:.1f}deg)"),
+        _track("kage-head", mind.head, total, lambda v: f"transform:translateY({v[1] * sc:.1f}px) rotate({v[0]:.1f}deg)"),
+        _track("kage-sniff-r", mind.sniff, total, lambda v: f"transform:rotate({v:.1f}deg)", "ease-in-out"),
+        _track("kage-sniff-l", mind.sniff, total, lambda v: f"transform:rotate({-v:.1f}deg)", "ease-in-out"),
+        _track("kage-shake", mind.twist, total, lambda v: f"transform:rotate({v:.1f}deg)", "ease-in-out"),
         _track("kage-stride", mind.stride, total, lambda v: f"transform:rotate({v:.0f}deg)", "ease-in-out"),
         _track("kage-stride-far", [(t, -a) for t, a in mind.stride], total, lambda v: f"transform:rotate({v:.0f}deg)", "ease-in-out"),
-        _track("kage-knead-1", mind.knead[-1], total, lambda v: f"transform:translateY({v * sc:.1f}px)", "ease-in-out"),
-        _track("kage-knead1", mind.knead[1], total, lambda v: f"transform:translateY({v * sc:.1f}px)", "ease-in-out"),
+        _track("kage-knead-1", mind.knead[-1], total, lambda v: f"transform:translateY({v[1] * sc:.1f}px) rotate({v[0]:.0f}deg)", "ease-in-out"),
+        _track("kage-knead1", mind.knead[1], total, lambda v: f"transform:translateY({v[1] * sc:.1f}px) rotate({v[0]:.0f}deg)", "ease-in-out"),
         _track("kage-walk-x", mind.walk, total, lambda v: f"transform:translateX({v:.1f}px)"),
         _track("kage-move", [(0.0, (0, 1))] + [(t, (dy, sy)) for t, dy, sy in sorted(mind.body)], total,
                lambda v: f"transform:translateY({v[0]}px) scale({1 + (1 - v[1]) * .5:.3f},{v[1]:.3f})"),
@@ -477,13 +616,15 @@ def _fox(s, n, cx, floor):
         f".kage-open{{animation:kage-open {total}s steps(1,end) infinite}}.kage-shut{{animation:kage-shut {total}s steps(1,end) infinite}}"
         f".kage-tongue{{animation:kage-tongue {total}s steps(1,end) infinite}}.kage-lick{{animation:kage-lick {loop}}}"
         f".kage-stride{{animation:kage-stride {loop}}}.kage-stride-far{{animation:kage-stride-far {loop}}}"
-        f".kage-knead-1{{animation:kage-knead-1 {loop}}}.kage-knead1{{animation:kage-knead1 {loop}}}" + ears +
+        f".kage-knead-1{{animation:kage-knead-1 {loop}}}.kage-knead1{{animation:kage-knead1 {loop}}}"
+        f".kage-sniff-r{{animation:kage-sniff-r {loop}}}.kage-sniff-l{{animation:kage-sniff-l {loop}}}"
+        f".kage-shake{{animation:kage-shake {loop};transform-box:view-box;transform-origin:{cx}px {floor - h * sc * .35:.0f}px}}" + ears +
         "@media(prefers-reduced-motion:reduce){.kage-walk,.kage-move,.kage-breath,.kage-wag,.kage-head,.kage-nod,"
-        ".kage-lick,.kage-stride,.kage-stride-far,.kage-knead-1,.kage-knead1,.kage-ear-1,.kage-ear1,"
+        ".kage-lick,.kage-stride,.kage-stride-far,.kage-knead-1,.kage-knead1,.kage-ear-1,.kage-ear1,.kage-sniff-r,.kage-sniff-l,.kage-shake,"
         + ",".join(f".kage-t{i},.kage-w{i}" for i in range(9)) + "{animation:none!important}"
         ".kage-shut,.kage-tongue{animation:none!important;opacity:0!important}.kage-open{animation:none!important;opacity:1!important}}")
     opacity = '.55' if n["dormant"] else '1'
-    fox = f'<g class="kage-move"><g class="kage-breath" opacity="{opacity}">{"".join(views)}</g></g>'
+    fox = f'<g class="kage-move"><g class="kage-shake"><g class="kage-breath" opacity="{opacity}">{"".join(views)}</g></g></g>'
     return f'<style>{"".join(styles)}</style>', fox, oy, sc, temper
 
 
