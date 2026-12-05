@@ -10,7 +10,7 @@ from .frame import THEMES, sheet
 
 NAME = "GEINEL DUNGAO"
 ROLE = "Robotics Software Engineer / Full Stack Developer"
-SUB = "IT Student, Polytechnic University of the Philippines"
+SUB = "IT Student, Mapúa University"
 CERT = "2x Claude Certified"
 POSITIONS = [
     ("CTO", "Seekers Guild"),

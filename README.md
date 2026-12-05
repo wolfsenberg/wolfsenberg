@@ -2,7 +2,7 @@
   <a href="https://github.com/wolfsenberg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./assets/01-crew-file-dark.svg" />
-      <img src="./assets/01-crew-file-light.svg" width="100%" alt="Personnel file: Geinel Dungao, Robotics Software Engineer and Full Stack Developer. IT Student at the Mapúa University, 2x Claude Certified. CTO at Seekers Guild, Robotics Software Engineer at Cornersteel Systems Corporation, Full Stack Developer at iSkolar, Creatives at AWSUG e:Novators PH. Contact geineldungao012@gmail.com. Shown beside an ASCII portrait with live GitHub numbers." />
+      <img src="./assets/01-crew-file-light.svg" width="100%" alt="Personnel file: Geinel Dungao, Robotics Software Engineer and Full Stack Developer. IT Student at Mapúa University, 2x Claude Certified. CTO at Seekers Guild, Robotics Software Engineer at Cornersteel Systems Corporation, Full Stack Developer at iSkolar, Creatives at AWSUG e:Novators PH. Contact geineldungao012@gmail.com. Shown beside an ASCII portrait with live GitHub numbers." />
     </picture>
   </a>
 </p>
