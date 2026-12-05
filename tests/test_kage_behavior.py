@@ -104,6 +104,31 @@ class LocomotionTests(unittest.TestCase):
         self.assertNotEqual(wolf.frame(1,"walk",0),wolf.frame(1,"walk",3))
         self.assertNotEqual(wolf.frame(1,"alert",0),wolf.frame(1,"curl",0))
 
+    def test_every_mood_keeps_a_front_view_and_turns_into_profile(self):
+        for mood in mind.GOALS:
+            memory=dict(mind.advance(None,state()),mood=mood)
+            cues=mind.routine(memory)
+            self.assertEqual(cues[0][0],"front")
+            self.assertIn("turn_out",[cue[0] for cue in cues])
+            self.assertIn("turn_in",[cue[0] for cue in cues])
+        self.assertNotEqual(wolf.frame(3,"front",0),wolf.frame(3,"alert",0))
+        # A turn really changes the geometry, rather than fading between two images.
+        self.assertNotEqual(wolf.frame(3,"turn_out",wolf.FRAMES//2),wolf.frame(3,"front",0))
+        self.assertNotEqual(wolf.frame(3,"turn_out",wolf.FRAMES//2),wolf.frame(3,"alert",0))
+
+    def test_timeline_has_continuous_travel_and_gradual_starts_and_stops(self):
+        memory=mind.advance(None,state())
+        samples,duration=behavior.timeline(memory,2)
+        self.assertEqual(samples[-1][0],duration)
+        self.assertEqual(samples[0][2],samples[-1][2])
+        for a,b in zip(samples,samples[1:]):
+            self.assertGreater(b[0],a[0])
+            self.assertLessEqual(b[0]-a[0],behavior.SAMPLE+1e-8)
+            self.assertLess(abs(b[2]-a[2]),3)
+        self.assertLess(behavior.progress(.05),.01)
+        self.assertGreater(behavior.progress(.95),.99)
+        self.assertTrue(any(key[0]=="pivot" for _,key,_ in samples))
+
     def test_mirror_preserves_the_common_ground_anchor(self):
         right=wolf.frame(1,"walk",3)
         left=wolf.frame(1,"walk",3,True)

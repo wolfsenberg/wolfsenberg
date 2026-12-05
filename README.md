@@ -45,15 +45,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
-    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: Kage, a mythical wolf-like fox spirit, patrols on four legs, sniffs, listens, stretches, shakes, howls and curls up to rest. Its saved mood and energy guide a varied routine. Beside it are its evolution ledger, current goal and personal journal. Reduced-motion settings show a still pose." />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Kage, a mythical fox spirit, faces forward, turns and patrols its moonlit shrine. Its mood, journal and evolution progress appear alongside." />
   </picture>
 </p>
 
 <details>
-<summary>Kage's life in the shrine</summary>
+<summary><sub>About Kage</sub></summary>
 
-Kage is a persistent character simulation. It remembers recent events, develops favorite places and collects keepsakes. Its mood, energy and your GitHub activity guide a new choice at each hourly update. Between updates, the animation plays that routine: walking patrols, investigating scents, listening, stretching, resting and occasionally howling.
-
-Its [saved memory](./assets/kage-memory.json) carries the journal and preferences into the next update. Evolution still follows the contribution and active-day requirements above.
+<sub>A fox spirit with hourly moods, routines and a [saved journal](./assets/kage-memory.json). GitHub activity guides its growth.</sub>
 
 </details>

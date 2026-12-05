@@ -109,13 +109,16 @@ def routine(memory: dict) -> list[tuple[str, float, float, float]]:
     direction = rng.choice((-1, 1))
     near, far = direction*rng.randint(22, 35), -direction*rng.randint(27, 42)
     if memory["mood"] == "sleepy":
-        return [("curl", 20, 0, 0), ("wake", 3, 0, 0), ("stretch", 4, 0, 0),
-                ("sniff", 4, 0, 0), ("settle", 3, 0, 0), ("curl", 20, 0, 0)]
+        return [("front", 4, 0, 0), ("turn_out", 1.25, 0, 0), ("settle", 2, 0, 0),
+                ("curl", 24, 0, 0), ("wake", 2, 0, 0), ("stretch", 3, 0, 0),
+                ("sniff", 3, 0, 0), ("turn_in", 1.25, 0, 0), ("front", 4, 0, 0)]
     pace = "trot" if memory["mood"] == "playful" else "walk"
     pause = "howl" if memory["mood"] == "watchful" and rng.random() < .35 else "alert"
-    return [("alert", rng.randint(3, 5), 0, 0), ("walk", 5, 0, near),
-            ("sniff", rng.randint(4, 6), near, near), ("look", 2, near, near),
-            (pace, 7 if pace == "walk" else 4, near, far), ("stretch", 4, far, far),
-            (pause, 5, far, far), ("shake", 2, far, far), ("walk", 5, far, 0),
-            ("settle", 3, 0, 0), ("curl", rng.randint(6, 10), 0, 0),
-            ("wake", 3, 0, 0), ("alert", 3, 0, 0)]
+    return [("front", rng.randint(4, 6), 0, 0), ("turn_out", 1.25, 0, 0),
+            ("walk", 2.75, 0, near), ("sniff", rng.randint(4, 6), near, near),
+            ("look", 2, near, near), ("pivot", 1.5, near, near),
+            (pace, 4.5 if pace == "walk" else 2.75, near, far), ("stretch", 4, far, far),
+            (pause, 5, far, far), ("shake", 1.5, far, far), ("pivot", 1.5, far, far),
+            ("walk", 2.75, far, 0), ("turn_in", 1.25, 0, 0), ("front", 4, 0, 0),
+            ("turn_out", 1.25, 0, 0), ("settle", 2, 0, 0),
+            ("curl", rng.randint(6, 10), 0, 0), ("wake", 2, 0, 0), ("turn_in", 1.25, 0, 0)]
