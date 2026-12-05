@@ -27,7 +27,7 @@ jobs:
 
       - run: pip install --quiet pillow
 
-      - name: Check evolution and sprite bounds
+      - name: Check evolution, memory and locomotion
         run: python -B -m unittest discover -s tests -v
 
       - name: Render SVGs

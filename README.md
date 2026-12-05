@@ -45,6 +45,15 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/05-specimen-dark.svg" />
-    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: Kage, an original pixel kitsune, evolves from a cute one-tailed Wisp into a horned, haloed, nine-tailed Eclipse Deity. Animated tails, breathing, blinks and four viewing angles inside an evolving moonlit shrine. Beside it, a ledger with the date each form was earned and what the next one needs." />
+    <img src="./assets/05-specimen-light.svg" width="100%" alt="Sanctum: Kage, a mythical wolf-like fox spirit, patrols on four legs, sniffs, listens, stretches, shakes, howls and curls up to rest. Its saved mood and energy guide a varied routine. Beside it are its evolution ledger, current goal and personal journal. Reduced-motion settings show a still pose." />
   </picture>
 </p>
+
+<details>
+<summary>Kage's life in the shrine</summary>
+
+Kage is a persistent character simulation. It remembers recent events, develops favorite places and collects keepsakes. Its mood, energy and your GitHub activity guide a new choice at each hourly update. Between updates, the animation plays that routine: walking patrols, investigating scents, listening, stretching, resting and occasionally howling.
+
+Its [saved memory](./assets/kage-memory.json) carries the journal and preferences into the next update. Evolution still follows the contribution and active-day requirements above.
+
+</details>

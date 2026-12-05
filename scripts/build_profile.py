@@ -16,12 +16,13 @@ import json
 import os
 import sys
 import urllib.error
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import re  # noqa: E402
 
-from readme import buttons, card, data, flightlog, manifest, tama, work  # noqa: E402
+from readme import buttons, card, data, flightlog, manifest, mind, tama, work  # noqa: E402
 from readme.frame import gray  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +45,8 @@ def main():
     ap.add_argument("--idle", type=int)
     ap.add_argument("--stage", type=int, choices=range(len(data.STAGES)))
     ap.add_argument("--hour", type=int)
+    ap.add_argument("--memory", help="character memory file; defaults to OUT/kage-memory.json")
+    ap.add_argument("--no-memory-write", action="store_true", help="preview without saving character decisions")
     a = ap.parse_args()
 
     if a.data:
@@ -81,6 +84,11 @@ def main():
                  next_need=data.STAGES[a.stage + 1][1] if a.stage + 1 < len(data.STAGES) else None,
                  next_days=data.EVOLUTION_DAYS[a.stage + 1] if a.stage + 1 < len(data.STAGES) else None)
 
+    memory_path = Path(a.memory) if a.memory else Path(a.out) / "kage-memory.json"
+    preview = any(value is not None for value in (a.hour, a.stage, a.idle))
+    previous = None if preview else mind.load(memory_path)
+    s["mind"] = mind.advance(previous,s)
+
     if a.avatar:
         with open(a.avatar, "rb") as f:
             avatar = f.read()
@@ -104,6 +112,8 @@ def main():
     for name, svg in out.items():
         with open(os.path.join(a.out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(svg)
+    if not a.no_memory_write and not preview:
+        mind.save(memory_path,s["mind"])
     print(f"kage: {s['stage_name']}, idle {s['idle']}d, sparks {s['sparks']}, lv {s['level']}, {len(s['feed'])} feed lines")
 
 
