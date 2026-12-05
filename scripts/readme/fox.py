@@ -54,11 +54,25 @@ def _tone(nx, ny, r):
     return "mid"
 
 
+_PART = "all"  # "all", "body", or "tailsA"/"tailsB" (even/odd plumes), so tails can move on their own layer
+
+
+def _keep(group: str) -> bool:
+    if _PART == "all":
+        return True
+    tail = group.startswith("tail")
+    if _PART == "body":
+        return not tail
+    return tail and int(group[4:]) % 2 == (0 if _PART == "tailsA" else 1)
+
+
 class _Canvas:
     def __init__(self):
         self.layers = []  # (group, bbox, fn)
 
     def _add(self, group, bbox, fn):
+        if not _keep(group):
+            return
         x0, y0, x1, y1 = bbox
         self.layers.append((group, (math.floor(x0) - 1, math.floor(y0) - 1, math.ceil(x1) + 1, math.ceil(y1) + 1), fn))
 
@@ -92,6 +106,8 @@ class _Canvas:
 
     def draw(self, floor, outline=OUT):
         grid = {}
+        if not self.layers:
+            return {}
         for li, (group, (x0, y0, x1, y1), fn) in enumerate(self.layers):
             for y in range(y0, y1 + 1):
                 for x in range(x0, x1 + 1):
@@ -305,13 +321,24 @@ def _front(k, blink, sway, back=False):
 
 
 def _crop(px):
+    if not px:
+        return px, (70, 116, 70, 116)
     xs, ys = [p[0] for p in px], [p[1] for p in px]
     return px, (min(xs), min(ys), max(xs), max(ys))
 
 
 @lru_cache(maxsize=None)
-def frame(stage: int, view: str, blink: bool = False, sway: int = 0) -> tuple:
+def frame(stage: int, view: str, blink: bool = False, sway: int = 0, part: str = "all") -> tuple:
     """Pixels plus their bounding box, in a shared coordinate space (x 70 is the centre line, y 116 the floor)."""
+    global _PART
+    _PART = part
+    try:
+        return _frame(stage, view, blink, sway)
+    finally:
+        _PART = "all"
+
+
+def _frame(stage, view, blink, sway):
     if view == "front":
         px = _front(stage, blink, sway)
     elif view == "back":
@@ -330,13 +357,26 @@ def bounds(stage: int) -> tuple[int, int, int, int]:
     return min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
 
 
-def pixels(stage: int, view: str = "front", blink: bool = False, sway: int = 0) -> dict:
-    """Frame shifted so the union box starts at (0, 0)."""
+def pixels(stage: int, view: str = "front", blink: bool = False, sway: int = 0, part: str = "all") -> dict:
+    """Frame shifted so the union box starts at (0, 0). part picks the body or one set of tails."""
     x0, y0, _, _ = bounds(stage)
-    px, _ = frame(stage, view, blink, sway)
+    px, _ = frame(stage, view, blink, sway, part)
     return {(x - x0, y - y0): c for (x, y), c in px.items()}
 
 
 def size(stage: int) -> tuple[int, int]:
     x0, y0, x1, y1 = bounds(stage)
     return x1 - x0 + 1, y1 - y0 + 1
+
+
+def tail_root(stage: int, view: str) -> tuple[float, float]:
+    """Where the tails leave the body, in pixels() coordinates: the pivot they sway around."""
+    x0, y0, _, _ = bounds(stage)
+    u = SIZE[stage]
+    if view in ("front", "back"):
+        x, y = 70, 116 - 11 * u
+    else:
+        x, y = 70 - 6 * u, 116 - 8 * u
+        if view == "left":
+            x = 140 - x
+    return x - x0, y - y0
